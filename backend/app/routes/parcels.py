@@ -1,10 +1,11 @@
-"""Parcel records over HTTP: ingest a bundle; read a parcel, its title chain and its gaps (FR-1–FR-4, §11)."""
+"""Parcel records over HTTP: ingest a bundle; the map's viewport, search and zones; a parcel, its title chain and its
+gaps (FR-1–FR-5, §11)."""
 
-from typing import Annotated
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Path
+from fastapi import APIRouter, Depends, Header, HTTPException, Path, Query, Response
 from fastapi.exceptions import RequestValidationError
-from sqlalchemy import select, text
+from sqlalchemy import ColumnElement, func, or_, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -13,13 +14,52 @@ from app.bundle import fingerprint, load_bundles, party_ids, polygon_ewkt, refre
 from app.config import AS_OF
 from app.engines import chain, gaps
 from app.models import Parcel, Party, Role, User
-from app.schemas import Bundle, BundleIn, ChainOut, Gaps, Ingested, ParcelOut
+from app.schemas import Bundle, BundleIn, ChainOut, Gaps, Ingested, ParcelOut, SearchHit
 from app.security import DB, current_user, require_roles
 
 router = APIRouter(prefix="/parcels", tags=["parcels"], dependencies=[Depends(current_user)])
 Ingester = Annotated[User, Depends(require_roles(Role.ANALYST, Role.ADMIN))]
 KeyHeader = Annotated[str, Header(min_length=8, max_length=200)]
 ParcelId = Annotated[int, Path(ge=1, le=2**31 - 1)]  # the column's range: a bigger number is a 422, not a 500
+NUMBER = r"-?\d+(\.\d+)?"
+BBox = Annotated[str, Query(pattern=rf"^{NUMBER}(,{NUMBER}){{3}}$", description="minLon,minLat,maxLon,maxLat")]
+
+# ponytail: a safety bound, twice the default seed, so the heatmap's one whole-map request is never cut. The map asks
+# for polygons only when zoomed in, where a viewport holds at most two villages (~1,000 parcels at the default seed).
+# Past this, a viewport shows only part of its parcels; vector tiles (NFR-15) are the upgrade.
+ROW_LIMIT = 20_000
+SEARCH_LIMIT = 8  # hits the search box lists; more words narrow them
+ULPIN_PREFIX = 6  # shorter numbers are survey numbers: every ULPIN starts with 27 (Maharashtra), so "2" would match all
+GEOJSON = "application/geo+json"  # the GeoJSON media type (RFC 7946)
+
+# The database builds the GeoJSON (RFC 7946) itself, so Python passes the text through without parsing a polygon.
+# ST_Intersects uses the GiST index on geom (NFR-1); parcels without a polygon never match. Coordinates keep 6
+# decimals (about 11 cm). A heatmap point carries only what weighs it: the whole map is 1.4 MB (110 KB gzipped).
+VIEWPORT = text("""
+    SELECT json_build_object('type', 'FeatureCollection', 'features', coalesce(json_agg(feature), '[]'))::text
+    FROM (
+        SELECT json_build_object(
+            'type', 'Feature',
+            'id', id,
+            'geometry', ST_AsGeoJSON(CASE WHEN :points THEN ST_Centroid(geom) ELSE geom END, 6)::json,
+            'properties', CASE WHEN :points THEN json_build_object('worst_severity', worst_severity)
+                ELSE json_build_object(
+                    'ulpin', ulpin, 'village', village, 'survey_no', survey_no,
+                    'flag_count', flag_count, 'worst_severity', worst_severity
+                ) END
+        ) AS feature
+        FROM parcels
+        WHERE ST_Intersects(geom, ST_MakeEnvelope(:west, :south, :east, :north, 4326))
+        LIMIT :limit
+    ) AS viewport
+""")
+ZONES = text("""
+    SELECT json_build_object('type', 'FeatureCollection', 'features', coalesce(json_agg(json_build_object(
+        'type', 'Feature', 'id', id, 'geometry', ST_AsGeoJSON(geom)::json,
+        'properties', json_build_object('kind', kind, 'name', name)
+    )), '[]'))::text
+    FROM restricted_zones
+""")
 
 
 @router.post("/bundles", status_code=201)
@@ -80,6 +120,65 @@ def check_references(db: Session, bundle: BundleIn) -> None:
             fail(("parcel", "geometry"), "The polygon is not valid: its boundary crosses itself", None)
     if errors:
         raise RequestValidationError(errors)
+
+
+# The three routes below come before /{parcel_id}, or FastAPI would read "search" and "zones" as parcel IDs.
+
+
+@router.get("", response_class=Response, responses={200: {"content": {GEOJSON: {}}}})
+def viewport(bbox: BBox, db: DB, shape: Literal["polygon", "point"] = "polygon") -> Response:
+    """GeoJSON of the parcels in the map's viewport (FR-5): their polygons, or their centroids for the heatmap.
+    Each feature carries the map summary that colours it."""
+    west, south, east, north = map(float, bbox.split(","))
+    if not (-180 <= west < east <= 180 and -90 <= south < north <= 90):
+        message = "needs west < east within ±180 and south < north within ±90"
+        raise RequestValidationError([{"type": "value_error", "loc": ("query", "bbox"), "msg": message, "input": bbox}])
+    box = {"west": west, "south": south, "east": east, "north": north}
+    return Response(db.scalar(VIEWPORT, box | {"points": shape == "point", "limit": ROW_LIMIT}), media_type=GEOJSON)
+
+
+@router.get("/search")
+def search(db: DB, q: Annotated[str, Query(min_length=1, max_length=60)]) -> list[SearchHit]:
+    """Parcels that match every word of `q`: a ULPIN prefix, a survey number ("12" also finds 12/1 and 12/2) or part of
+    a village name (FR-5). Each hit has its centre, so the map can fly to it."""
+    if not (words := q.split()):
+        return []
+
+    def matches(word: str) -> ColumnElement[bool]:
+        options = [
+            Parcel.survey_no == word,
+            Parcel.survey_no.startswith(f"{word}/", autoescape=True),
+            Parcel.village.icontains(word, autoescape=True),
+        ]
+        if len(word) >= ULPIN_PREFIX:
+            options.append(Parcel.ulpin.startswith(word, autoescape=True))
+        return or_(*options)
+
+    center = func.ST_Centroid(Parcel.geom)
+    query = (
+        select(Parcel.id, Parcel.ulpin, Parcel.village, Parcel.survey_no, Parcel.worst_severity)
+        .add_columns(func.ST_X(center), func.ST_Y(center))
+        .where(*map(matches, words))
+        .order_by(Parcel.ulpin)  # village by village, then in survey order
+        .limit(SEARCH_LIMIT)
+    )
+    return [
+        SearchHit(
+            id=id_,
+            ulpin=ulpin,
+            village=village,
+            survey_no=survey_no,
+            worst_severity=severity,
+            center=None if lon is None else (lon, lat),
+        )
+        for id_, ulpin, village, survey_no, severity, lon, lat in db.execute(query)
+    ]
+
+
+@router.get("/zones", response_class=Response, responses={200: {"content": {GEOJSON: {}}}})
+def zones(db: DB) -> Response:
+    """Every restricted zone (forest, water buffer, government land) as GeoJSON, for the map's zone layer (FR-4, FR-5)."""
+    return Response(db.scalar(ZONES), media_type=GEOJSON)
 
 
 def bundle_or_404(db: Session, parcel_id: int) -> Bundle:

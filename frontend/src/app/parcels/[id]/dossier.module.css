@@ -1,0 +1,188 @@
+/* Parcel dossier (FR-2–FR-4): one column that reads top to bottom, like an advocate's report. */
+
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr); /* a wide chain chart scrolls inside its section, never the page */
+  gap: 1.25rem;
+  align-content: start;
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 1.25rem 1rem 3rem;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 0.4rem;
+  color: var(--text-muted);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+@media (hover: hover) {
+  .back:hover {
+    color: var(--text);
+  }
+}
+
+/* ---------- Header: the parcel's record ---------- */
+.header {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.kicker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.header h1 {
+  margin-top: 0.3rem;
+  font-size: clamp(1.75rem, 3.6vw, 2.5rem);
+  letter-spacing: -0.02em;
+}
+
+.place {
+  color: var(--text-muted);
+}
+
+/* Cells wrap and the last row stretches, so no row ends in an empty gap */
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px; /* the border colour shows through as hairlines between the cells */
+  margin: 0.9rem 0 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--border);
+}
+
+.facts > div {
+  flex: 1 1 12rem;
+  padding: 0.7rem 1rem;
+  background: var(--surface-raised);
+}
+
+.facts dt {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.facts dd {
+  margin: 0.15rem 0 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Sections ---------- */
+.section {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem;
+}
+
+.section h2 {
+  font-size: 1.25rem;
+}
+
+.lede {
+  margin-top: 0.3rem;
+  color: var(--text-muted);
+}
+
+.clean {
+  color: var(--text-muted);
+}
+
+.flags {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.flag {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+}
+
+.flagHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.7rem;
+}
+
+.evidence {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.8125rem;
+}
+
+.evidence :global(.mono) {
+  padding: 0.05rem 0.45rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+}
+
+.completeness {
+  display: grid;
+  gap: 0.5rem;
+}
+
+/* Six segments, one per evidence check; neutral, because completeness is not a risk */
+.meter {
+  display: flex;
+  gap: 4px;
+  max-width: 18rem;
+}
+
+.meter span {
+  flex: 1;
+  height: 0.45rem;
+  border-radius: 999px;
+  background: var(--border-strong);
+}
+
+.meter span[data-on] {
+  background: var(--text-muted);
+}
+
+.problem {
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+  padding: 1.25rem;
+}
+
+.titleSkeleton {
+  width: min(22rem, 80%);
+  height: 2.75rem;
+}
+
+.sectionSkeleton {
+  height: 14rem;
+  border-radius: var(--radius-lg);
+}
+
+@media (min-width: 768px) {
+  .page {
+    gap: 1.5rem;
+    padding: 2rem 1.5rem 4rem;
+  }
+  .section {
+    padding: 1.5rem 1.75rem;
+  }
+}

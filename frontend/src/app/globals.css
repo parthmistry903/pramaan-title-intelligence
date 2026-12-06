@@ -35,6 +35,7 @@
   --risk-medium: #f2aa2c;
   --risk-high: #ff7d4d;
   --risk-unclear: #aaa494;
+  --zone: #56b4e9; /* restricted zones on the map: Okabe-Ito sky blue, apart from every risk hue */
 
   /* Type: Atkinson Hyperlegible Next at weights 400-600 only; Mono for IDs, hashes and figures */
   --font-sans: var(--font-atkinson), system-ui, sans-serif;
@@ -78,6 +79,7 @@
   --risk-medium: #875500;
   --risk-high: #a8380a;
   --risk-unclear: #5d584b;
+  --zone: #0072b2; /* Okabe-Ito blue: the sky blue is too faint on parchment */
 }
 
 /* ---------- Base and the page background ---------- */
@@ -355,6 +357,12 @@ a {
   border: 1.5px solid currentColor;
 }
 
+/* A parcel with no flag: neutral, so only problems draw the eye */
+.tier-none {
+  color: var(--text-muted);
+  background: color-mix(in oklab, var(--text) 7%, transparent);
+}
+
 .skeleton {
   border-radius: var(--radius-sm);
   background: linear-gradient(
@@ -517,6 +525,16 @@ a {
 .user-menu .btn {
   margin-top: 0.6rem;
   width: 100%;
+}
+
+/* Phones: the logo stands for the name, so every link still fits */
+@media (max-width: 479px) {
+  .topbar {
+    gap: 0.75rem;
+  }
+  .brand-name {
+    display: none;
+  }
 }
 
 @media (max-width: 639px) {

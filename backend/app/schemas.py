@@ -201,3 +201,14 @@ class ParcelOut(ParcelIn):
 class ChainOut(Chain):
     parties: dict[int, PartyOut]  # names for every party ID above
     charges: list[ChargeIn]  # loans, drawn as side markers on the chain graph
+
+
+class SearchHit(BaseModel):
+    """One parcel the map's search box found."""
+
+    id: int
+    ulpin: str
+    village: str
+    survey_no: str
+    worst_severity: Severity | None
+    center: tuple[float, float] | None  # [longitude, latitude] to fly to; None when the parcel has no polygon

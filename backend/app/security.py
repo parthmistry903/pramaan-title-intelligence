@@ -59,6 +59,9 @@ def current_user(
         user = None
     if user is None:
         raise HTTPException(401, "Not signed in")
+    # End this read now. The route runs in a separate thread-pool call, and requests that kept their connection while
+    # waiting for a thread deadlocked the pool under load (P3's k6 test: 40 requests hung 30 s, then failed)
+    db.commit()
     return user
 
 

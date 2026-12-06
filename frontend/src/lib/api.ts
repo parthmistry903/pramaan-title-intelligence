@@ -1,5 +1,7 @@
-// Typed fetch for /api/v1 (same origin, through next.config.ts) with readable errors, plus SWR hooks (FR-12, §11).
-import useSWR from "swr";
+// Typed fetch for /api/v1 (same origin, through next.config.ts) with readable errors, SWR hooks and the API's types
+// (FR-12, §11).
+import type { Polygon } from "geojson"; // GeoJSON's types, installed with maplibre-gl
+import useSWR, { type SWRConfiguration } from "swr";
 
 export type Role = "ANALYST" | "DEVELOPER" | "BUYER" | "ADMIN";
 export type User = { id: number; email: string; name: string; role: Role };
@@ -40,6 +42,88 @@ function errorMessage(status: number, detail: unknown): string {
 export function useMe() {
   return useSWR<User, ApiError>("/auth/me", (path: string) => api<User>(path));
 }
+
+/** GET `path` through SWR (cached and deduplicated across components); `null` skips the request. */
+export function useApi<T>(path: string | null, options?: SWRConfiguration<T, ApiError>) {
+  return useSWR<T, ApiError>(path, (key: string) => api<T>(key), options);
+}
+
+// ---- Parcel records (ARCHITECTURE §8, §11). Money arrives as strings ("9000000.00") and dates as "YYYY-MM-DD". ----
+
+export type Severity = "HIGH" | "MEDIUM" | "LOW";
+export type Party = { id: number; name: string; kind: "INDIVIDUAL" | "COMPANY" | "BANK"; gender: "F" | "M" | null };
+export type FlagCode =
+  | "BROKEN_LINK"
+  | "EXCLUDED_HEIR"
+  | "UNRELEASED_CHARGE"
+  | "CIRCULAR_FLIP"
+  | "RAPID_FLIP"
+  | "ACTIVE_CHARGE"
+  | "SHORT_HISTORY"
+  | "LIEN_MISMATCH"
+  | "RESTRICTED_OVERLAP"
+  | "MUTATION_LAG"
+  | "ROR_MISMATCH"
+  | "AREA_VARIANCE";
+/** One problem an engine found: `value` is its measurement, `detail` one plain sentence naming the unit */
+export type Flag = { code: FlagCode; severity: Severity; value: number; detail: string; evidence_ids: string[] };
+
+/** A feature of GET /parcels (polygons): the map summary that colours it */
+export type MapParcel = {
+  id: number;
+  ulpin: string;
+  village: string;
+  survey_no: string;
+  flag_count: number;
+  worst_severity: Severity | null;
+};
+
+/** GET /parcels/{id}: the RoR entry, polygon, holders and map summary */
+export type Parcel = MapParcel & {
+  district: string;
+  taluka: string;
+  geometry: Polygon | null;
+  recorded_area_sqm: number;
+  polygon_area_sqm: number | null;
+  value_inr: string;
+  ror_holders: Party[];
+  cersai_checked: boolean;
+  bundle_hash: string;
+};
+
+export type Deed = {
+  registration_no: string;
+  kind: "SALE" | "GIFT" | "INHERITANCE" | "PARTITION";
+  deed_date: string;
+  executant_ids: number[];
+  claimant_ids: number[];
+  heir_ids: number[];
+  consideration_inr: string | null;
+};
+
+export type Charge = {
+  reference_no: string;
+  lender_id: number;
+  source: "EC" | "CERSAI";
+  amount_inr: string;
+  created_on: string;
+  released_on: string | null;
+};
+
+/** GET /parcels/{id}/chain: owners[i] → deeds[i] → owners[i + 1], oldest first */
+export type Chain = {
+  owners: number[][];
+  deeds: Deed[];
+  flags: Flag[];
+  parties: Record<string, Party>;
+  charges: Charge[];
+};
+
+/** GET /parcels/{id}/gaps */
+export type Gaps = { flags: Flag[]; completeness: number; missing: string[] };
+
+/** GET /parcels/search */
+export type SearchHit = Omit<MapParcel, "flag_count"> & { center: [number, number] | null };
 
 export const ROLE_LABEL: Record<Role, string> = {
   ANALYST: "Analyst",

@@ -1,5 +1,5 @@
-"""Parcels API: ingestion (422 naming the field, SHA-256 hash, idempotent replay, roles) and reading a parcel, its
-chain and its gaps (FR-1–FR-4)."""
+"""Parcels API: ingestion (422 naming the field, SHA-256 hash, idempotent replay, roles); the map's viewport, search
+and zones; reading a parcel, its chain and its gaps (FR-1–FR-5)."""
 
 import copy
 
@@ -157,8 +157,80 @@ def test_only_analysts_and_admins_ingest(client, bundle, role, status):
     assert ingest(sign_in(client, role), bundle).status_code == status
 
 
-def test_reading_parcels_needs_a_session(client):
-    assert client.get("/api/v1/parcels/1").status_code == 401
+@pytest.mark.parametrize("path", ["/1", "?bbox=0,0,1,1", "/search?q=12", "/zones"])
+def test_reading_parcels_needs_a_session(client, path):
+    assert client.get(f"/api/v1/parcels{path}").status_code == 401
+
+
+def a_parcel() -> Parcel:
+    """A seeded parcel whose survey number has a sub-division, like 12/3."""
+    with SessionLocal() as db:
+        return db.scalars(select(Parcel).where(Parcel.survey_no.contains("/")).order_by(Parcel.id).limit(1)).one()
+
+
+def around(parcel_id: int, pad: float = 0.002) -> str:
+    """A viewport bbox around a parcel's polygon, `pad` degrees wider on every side."""
+    with SessionLocal() as db:
+        g = Parcel.geom
+        query = select(func.ST_XMin(g) - pad, func.ST_YMin(g) - pad, func.ST_XMax(g) + pad, func.ST_YMax(g) + pad)
+        return ",".join(map(str, db.execute(query.where(Parcel.id == parcel_id)).one()))
+
+
+def test_viewport_returns_the_polygons_in_the_box_and_their_centroids(client):
+    parcel, signed_in = a_parcel(), sign_in(client, "buyer")
+    response = signed_in.get(f"/api/v1/parcels?bbox={around(parcel.id)}")
+    assert response.status_code == 200 and response.headers["content-type"] == "application/geo+json"
+    polygons = response.json()["features"]
+    assert parcel.id in [feature["id"] for feature in polygons]
+    assert {feature["geometry"]["type"] for feature in polygons} == {"Polygon"}
+    assert set(polygons[0]["properties"]) == {"ulpin", "village", "survey_no", "flag_count", "worst_severity"}
+    points = signed_in.get(f"/api/v1/parcels?bbox={around(parcel.id)}&shape=point").json()["features"]
+    assert sorted(point["id"] for point in points) == sorted(feature["id"] for feature in polygons)
+    assert all(
+        point["geometry"]["type"] == "Point" and point["properties"].keys() == {"worst_severity"} for point in points
+    )
+
+
+def test_a_viewport_with_no_parcels_is_an_empty_collection(client):
+    response = sign_in(client).get("/api/v1/parcels?bbox=0,0,1,1")  # the Gulf of Guinea
+    assert response.json() == {"type": "FeatureCollection", "features": []}
+
+
+BAD_BOXES = {
+    "three numbers": "73.7,18.5,73.8",
+    "not numbers": "a,b,c,d",
+    "west past east": "73.8,18.5,73.7,18.6",
+    "longitude past 180": "73.7,18.5,190,18.6",
+}
+
+
+@pytest.mark.parametrize("bbox", BAD_BOXES.values(), ids=BAD_BOXES.keys())
+def test_a_bad_bbox_is_422_naming_it(client, bbox):
+    response = sign_in(client).get("/api/v1/parcels", params={"bbox": bbox})
+    assert response.status_code == 422 and response.json()["detail"][0]["loc"] == ["query", "bbox"]
+
+
+def test_search_finds_parcels_by_ulpin_survey_number_and_village(client):
+    parcel, signed_in = a_parcel(), sign_in(client, "developer")
+
+    def ids(q: str) -> list[int]:
+        return [hit["id"] for hit in signed_in.get("/api/v1/parcels/search", params={"q": q}).json()]
+
+    [hit] = signed_in.get("/api/v1/parcels/search", params={"q": parcel.ulpin}).json()
+    assert hit["id"] == parcel.id and len(hit["center"]) == 2
+    west, south, east, north = map(float, around(parcel.id, 0).split(","))
+    assert west < hit["center"][0] < east and south < hit["center"][1] < north
+    assert ids(parcel.ulpin[:-1]) == [parcel.id]  # a ULPIN prefix
+    number = parcel.survey_no.split("/")[0]
+    assert ids(f"{parcel.village.lower()} {number}") == [parcel.id]  # "12" finds 12/3; the village narrows it
+    assert ids(f"{parcel.village[:4]} {parcel.survey_no}") == [parcel.id]  # part of a village name
+    assert ids("Atlantis") == [] and ids("  ") == []
+
+
+def test_zones_are_every_restricted_zone_as_geojson(client, world):
+    zones = sign_in(client).get("/api/v1/parcels/zones").json()["features"]
+    assert len(zones) == len(world.zones) and {zone["geometry"]["type"] for zone in zones} == {"Polygon"}
+    assert {zone["properties"]["kind"] for zone in zones} <= {"FOREST", "WATER_BUFFER", "GOVT_LAND"}
 
 
 def parcel_with(world, code: str) -> int:

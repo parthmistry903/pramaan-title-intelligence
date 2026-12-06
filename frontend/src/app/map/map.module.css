@@ -1,0 +1,270 @@
+/* Map explorer (FR-5): the map fills the screen under the top bar. The parcel panel is a column beside it on wide
+   screens and a sheet under it below 1024 px, so it never hides the map's controls or attribution. */
+
+.explorer {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  height: calc(100dvh - var(--topbar-height));
+  min-height: 30rem;
+}
+
+.mapArea {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* ---------- Search ---------- */
+.search {
+  position: absolute;
+  z-index: 2;
+  top: 0.75rem;
+  left: 0.75rem;
+  right: 0.75rem;
+  padding: 0.4rem;
+  border-radius: var(--radius);
+}
+
+.searchField {
+  position: relative;
+}
+
+.searchField svg {
+  position: absolute;
+  top: 50%;
+  left: 0.8rem;
+  translate: 0 -50%;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.searchField input {
+  padding-left: 2.4rem;
+}
+
+.results {
+  max-height: min(22rem, 45dvh);
+  margin-top: 0.4rem;
+  overflow-y: auto;
+}
+
+.results ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 0.75rem;
+  align-items: center;
+  width: 100%;
+  padding: 0.5rem 0.7rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.hit > :global(.mono) {
+  grid-row: 2;
+  font-size: 0.8125rem;
+}
+
+.hit > :global(.tier) {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+}
+
+.hit:focus-visible {
+  outline-offset: -2px;
+  background: var(--surface-raised);
+}
+
+@media (hover: hover) {
+  .hit:hover {
+    background: var(--surface-raised);
+  }
+}
+
+.note {
+  padding: 0.5rem 0.7rem;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+/* ---------- The selection tray: parcels gathered by shift-click or "Add to selection" ---------- */
+.tray {
+  position: absolute;
+  z-index: 1;
+  top: 4.75rem; /* under the search box */
+  left: 0.75rem;
+  right: 0.75rem;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0.5rem 0.5rem 0.9rem;
+  border-radius: var(--radius);
+  font-size: 0.875rem;
+}
+
+.tray p {
+  flex: none;
+}
+
+.tray ul {
+  display: flex;
+  flex: 1;
+  gap: 0.35rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  list-style: none;
+}
+
+.chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.15rem 0.2rem 0.15rem 0.6rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.chip button {
+  display: inline-grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.clear {
+  flex: none;
+  min-height: 2.25rem;
+  padding: 0 0.8rem;
+}
+
+/* ---------- The parcel panel ---------- */
+.panel {
+  position: relative;
+  display: grid;
+  gap: 0.35rem;
+  align-content: start;
+  max-height: 55dvh;
+  padding: 1.25rem 1rem 1.5rem;
+  overflow-y: auto;
+  border-top: 1px solid var(--border-strong);
+  background: var(--surface);
+  box-shadow: inset 0 1px 0 var(--edge-light);
+  animation: rise var(--medium) var(--ease-out);
+}
+
+.close {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+}
+
+.kicker {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding-right: 3rem; /* clear of the close button */
+}
+
+.panel h2 {
+  margin-top: 0.4rem;
+  font-size: 1.5rem;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.45rem 1rem;
+  margin: 0.9rem 0 0;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--border);
+}
+
+.facts dt {
+  color: var(--text-muted);
+}
+
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 1.1rem;
+}
+
+.actions a {
+  text-decoration: none;
+}
+
+.loading {
+  display: grid;
+  gap: 0.75rem;
+  padding-top: 0.5rem;
+}
+
+.loading :global(.skeleton) {
+  height: 1.4rem;
+}
+
+.loading :global(.skeleton):nth-child(2) {
+  width: 70%;
+  height: 2rem;
+}
+
+.problem {
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+  padding-top: 2.5rem;
+}
+
+@media (min-width: 768px) {
+  .search {
+    right: auto;
+    width: 22rem;
+  }
+  .tray {
+    top: 0.75rem;
+    left: auto;
+    max-width: calc(100% - 24.5rem); /* beside the search box */
+  }
+}
+
+@media (min-width: 1024px) {
+  .explorer {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: none;
+  }
+  .panel {
+    width: 24rem;
+    max-height: none;
+    padding: 1.5rem 1.5rem 2rem;
+    border-top: 0;
+    border-left: 1px solid var(--border-strong);
+    animation: none;
+  }
+}

@@ -1,8 +1,10 @@
 # Everyday commands; run them from CODEBASE/ (ARCHITECTURE §14).
-.PHONY: up down seed reset test lint e2e logs
+.PHONY: up down seed reset test lint e2e loadtest logs
 
 up: .env ## build and start every service, and wait until all are healthy
-	docker compose up --build --detach --wait
+	@# --renew-anon-volumes: web's node_modules volume is refilled from the fresh image, so a dependency added to
+	@# package.json is never missing from an older volume
+	docker compose up --build --detach --wait --renew-anon-volumes
 
 .env: ## first run only: start from the safe defaults
 	cp .env.example .env
@@ -31,6 +33,9 @@ e2e: ## Playwright browser tests, run on this machine against the running stack
 	@# counters first; otherwise back-to-back runs would be refused with 429.
 	docker compose exec redis sh -c 'redis-cli --scan --pattern "ratelimit:*" | xargs -r redis-cli del' > /dev/null
 	cd frontend && npx playwright test
+
+loadtest: ## k6 load test of the map's viewport API (NFR-1), from k6's image on the Compose network
+	docker run --rm -i --network pramaan_default grafana/k6:2.4.0 run - < loadtest/viewport.js
 
 logs: ## follow the logs of every service
 	docker compose logs --follow --tail=100

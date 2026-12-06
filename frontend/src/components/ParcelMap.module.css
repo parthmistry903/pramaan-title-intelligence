@@ -1,0 +1,165 @@
+/* The map, its legend, and MapLibre's controls dressed in the app's theme (FR-5). */
+
+.wrap,
+.map {
+  position: absolute;
+  inset: 0;
+}
+
+.wrap {
+  container-type: size; /* the legend below reacts to the map's size, not the window's */
+}
+
+.legend {
+  position: absolute;
+  z-index: 1;
+  left: 0.75rem;
+  bottom: 0.75rem;
+  max-width: min(17rem, calc(100% - 4.5rem)); /* leaves room for the zoom buttons on the right */
+  padding: 0.65rem 0.85rem;
+  border-radius: var(--radius);
+  font-size: 0.8125rem;
+}
+
+.legend h2 {
+  margin-bottom: 0.45rem;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.legend ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.85rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  white-space: nowrap;
+}
+
+.legend .ramp + .rampScale + ul {
+  margin-top: 0.45rem;
+}
+
+/* On a narrow map, MapLibre's attribution can fill the bottom edge: the legend sits above it */
+@container (max-width: 760px) {
+  .legend {
+    bottom: 3.25rem;
+  }
+}
+
+/* A short map (a phone with the parcel sheet open) keeps its little height for the parcels */
+@container (max-height: 26rem) {
+  .legend {
+    display: none;
+  }
+}
+
+/* Shift-click needs a keyboard and a mouse */
+.touch,
+.mouse {
+  display: none;
+}
+
+@media (hover: hover) {
+  .mouse {
+    display: block;
+  }
+}
+
+@media (hover: none) {
+  .touch {
+    display: block;
+  }
+}
+
+/* A sample of a map fill: the colour at half strength with a solid edge, as drawn on the map */
+.swatch {
+  display: inline-block;
+  flex: none;
+  width: 0.8rem;
+  height: 0.8rem;
+  border: 1px solid var(--swatch);
+  border-radius: 3px;
+  background: color-mix(in oklab, var(--swatch) 55%, transparent);
+  vertical-align: -0.1rem;
+}
+
+.clean {
+  --swatch: var(--text-muted);
+  background: transparent;
+}
+
+.zone {
+  --swatch: var(--zone);
+  border-style: dashed;
+  background: color-mix(in oklab, var(--zone) 18%, transparent);
+}
+
+.ramp {
+  display: block;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklab, var(--risk-medium) 15%, transparent),
+    var(--risk-medium),
+    var(--risk-high)
+  );
+}
+
+.rampScale {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.3rem;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.hint {
+  margin-top: 0.55rem;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+/* Always in the page, so screen readers announce what appears in it */
+.status:not(:empty) {
+  margin-top: 0.55rem;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+/* ---------- MapLibre's own controls, in the theme ---------- */
+.wrap :global(.maplibregl-ctrl-group) {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow);
+}
+
+.wrap :global(.maplibregl-ctrl-group button + button) {
+  border-top-color: var(--border);
+}
+
+.wrap :global(.maplibregl-ctrl-attrib) {
+  background: color-mix(in oklab, var(--bg) 78%, transparent);
+  color: var(--text-muted);
+}
+
+.wrap :global(.maplibregl-ctrl-attrib a) {
+  color: var(--text);
+}
+
+/* MapLibre's icons are dark drawings; flip them to light on the dark theme */
+:global(:root[data-theme="dark"]) .wrap :global(.maplibregl-ctrl-icon),
+:global(:root[data-theme="dark"]) .wrap :global(.maplibregl-ctrl-attrib-button) {
+  filter: invert(1);
+}

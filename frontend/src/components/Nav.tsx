@@ -10,7 +10,10 @@ import { api, useMe, type Role } from "@/lib/api";
 import { ROLES } from "@/lib/roles";
 
 // Screens that exist so far and the roles that may open them (no `roles` = everyone). Later phases add theirs.
-const LINKS: { href: string; label: string; roles?: Role[] }[] = [{ href: "/", label: "Overview" }];
+const LINKS: { href: string; label: string; roles?: Role[] }[] = [
+  { href: "/", label: "Overview" },
+  { href: "/map", label: "Map" },
+];
 
 export function Nav() {
   // The login page has its own header; TopBar would also ask for a session that does not exist yet
@@ -36,9 +39,9 @@ function TopBar() {
 
   return (
     <header className="topbar">
-      <Link href="/" className="brand">
+      <Link href="/" className="brand" aria-label="Pramaan">
         <Logo />
-        Pramaan
+        <span className="brand-name">Pramaan</span>
       </Link>
       <nav aria-label="Main" className="topbar-links">
         {links.map((link) => (

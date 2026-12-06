@@ -41,6 +41,14 @@ const PATHS = {
     </>
   ),
   arrowRight: <path d="M5 12h14m-7-7 7 7-7 7" />,
+  arrowLeft: <path d="m12 19-7-7 7-7m7 7H5" />,
+  search: (
+    <>
+      <circle cx="11" cy="11" r="8" />
+      <path d="m21 21-4.3-4.3" />
+    </>
+  ),
+  close: <path d="M18 6 6 18M6 6l12 12" />,
 };
 
 export type IconName = keyof typeof PATHS;
