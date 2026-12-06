@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
 from app.db import engine, redis_client
-from app.routes import auth
+from app.routes import auth, parcels
 
 
 class JsonFormatter(logging.Formatter):
@@ -52,6 +52,7 @@ async def log_requests(request: Request, call_next):
 
 
 app.include_router(auth.router, prefix="/api/v1")
+app.include_router(parcels.router, prefix="/api/v1")
 
 
 @app.get("/api/v1/health", tags=["health"])

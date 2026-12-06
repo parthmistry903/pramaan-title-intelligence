@@ -1,14 +1,20 @@
-"""Creates the tables and the demo accounts; safe to run any number of times (FR-12, NFR-9).
+"""Creates the tables, the demo accounts and the synthetic land records; safe to run any number of times
+(FR-1–FR-4, FR-12, NFR-9).
 
-Run it with `make seed` (or `python -m app.data.seed` inside the backend container).
+Run it with `make seed` (or `python -m app.data.seed` inside the backend container). Records load only into an empty
+database: change SEED or PARCEL_COUNT, then `make reset` to rebuild them.
 """
 
-from sqlalchemy import select
+import time
+
+from sqlalchemy import insert, select, text
 from sqlalchemy.orm import Session
 
-from app.config import ADMIN_EMAIL, ADMIN_PASSWORD
+from app.bundle import refresh_summaries, save_bundles
+from app.config import ADMIN_EMAIL, ADMIN_PASSWORD, PARCEL_COUNT, SEED
+from app.data.generator import World, generate
 from app.db import SessionLocal, create_tables
-from app.models import Role, User
+from app.models import Label, Parcel, Party, RestrictedZone, Role, User
 from app.security import hash_password
 
 # The login page's one-click demo accounts. Public by design: the page shows this password,
@@ -36,7 +42,37 @@ def seed_users() -> None:
         upsert_user(db, ADMIN_EMAIL, "Administrator", Role.ADMIN, ADMIN_PASSWORD)
 
 
+def seed_parcels(seed: int = SEED, count: int = PARCEL_COUNT) -> World | None:
+    """Generate and bulk-load the records in one transaction; None when parcels are already loaded."""
+    with SessionLocal.begin() as db:
+        if db.scalar(select(Parcel.id).limit(1)):
+            return None
+        world = generate(seed, count)
+        db.execute(insert(Party), world.parties)
+        if world.zones:
+            db.execute(insert(RestrictedZone), world.zones)
+        # These rows arrived with their IDs, so move each ID counter past them for rows added later
+        db.execute(text("SELECT setval(pg_get_serial_sequence('parties', 'id'), (SELECT max(id) FROM parties))"))
+        db.execute(
+            text(
+                "SELECT setval(pg_get_serial_sequence('restricted_zones', 'id'), (SELECT max(id) FROM restricted_zones))"
+            )
+        )
+        parcel_ids = save_bundles(db, world.bundles)
+        refresh_summaries(db, parcel_ids)
+        parcel_id = dict(zip((bundle.parcel.ulpin for bundle in world.bundles), parcel_ids))
+        labels = [
+            {"parcel_id": parcel_id[ulpin], "disputed": d, "is_gold": g} for ulpin, (d, g) in world.labels.items()
+        ]
+        db.execute(insert(Label), labels)
+    return world
+
+
 if __name__ == "__main__":
+    started = time.perf_counter()
     create_tables()
     seed_users()
-    print(f"seed: tables ready; {len(DEMO_USERS)} demo users and the admin are up to date")
+    world = seed_parcels()
+    loaded = f"{len(world.bundles):,} parcels loaded" if world else "parcels already loaded"
+    print(f"seed: tables ready; {len(DEMO_USERS)} demo users and the admin up to date; {loaded}", end="")
+    print(f" in {time.perf_counter() - started:.1f} s")

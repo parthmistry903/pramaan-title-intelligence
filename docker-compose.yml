@@ -12,6 +12,8 @@ x-backend: &backend # shared by seed, api and worker: one image, one set of sett
     COOKIE_SECURE: ${COOKIE_SECURE:-false}
     ADMIN_EMAIL: ${ADMIN_EMAIL:?set ADMIN_EMAIL in .env}
     ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD in .env}
+    SEED: ${SEED:-42}
+    PARCEL_COUNT: ${PARCEL_COUNT:-10000}
   volumes:
     - ./backend:/code # live source, so code changes apply without a rebuild
 

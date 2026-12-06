@@ -1,8 +1,12 @@
-"""Request and response shapes of the API (ARCHITECTURE §11)."""
+"""Request and response shapes of the API (ARCHITECTURE §11), including the Bundle that every engine reads (§5)."""
 
-from pydantic import BaseModel, ConfigDict, Field
+from datetime import date
+from decimal import Decimal
+from typing import Annotated, Literal
 
-from app.models import Role
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from app.models import ChargeSource, Gender, MutationStatus, PartyKind, Role, Severity, TransferKind, ZoneKind
 
 
 class LoginIn(BaseModel):
@@ -17,3 +21,183 @@ class UserOut(BaseModel):
     email: str
     name: str
     role: Role
+
+
+# ---- The bundle: every record of one parcel (FR-1) ----
+
+Money = Annotated[Decimal, Field(gt=0, max_digits=14, decimal_places=2)]  # rupees, as the database stores them
+Name = Annotated[str, Field(min_length=1, max_length=60)]
+Lon = Annotated[float, Field(ge=-180, le=180)]
+Lat = Annotated[float, Field(ge=-90, le=90)]
+
+
+class Polygon(BaseModel):
+    """A GeoJSON Polygon (RFC 7946): rings of [longitude, latitude] in WGS 84, the outer boundary first."""
+
+    type: Literal["Polygon"]
+    coordinates: list[Annotated[list[tuple[Lon, Lat]], Field(min_length=4)]] = Field(min_length=1)
+
+    @field_validator("coordinates")
+    @classmethod
+    def rings_are_closed(cls, rings: list[list[tuple[float, float]]]) -> list[list[tuple[float, float]]]:
+        if any(ring[0] != ring[-1] for ring in rings):
+            raise ValueError("every ring must end at its first position")
+        return rings
+
+
+class ParcelIn(BaseModel):
+    """The parcel's RoR (7/12) entry and its map polygon."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    ulpin: str = Field(pattern=r"^\d{14}$")  # Unique Land Parcel ID (Bhu-Aadhaar)
+    district: Name
+    taluka: Name
+    village: Name
+    survey_no: str = Field(min_length=1, max_length=20)
+    geometry: Polygon | None = None
+    recorded_area_sqm: float = Field(gt=0, allow_inf_nan=False)
+    value_inr: Money
+    ror_holder_ids: list[int] = []  # empty when the RoR could not be read
+    cersai_checked: bool = False  # was CERSAI searched for charges?
+
+
+class TransferIn(BaseModel):
+    """One ownership deed from the EC / Index-II."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    registration_no: str = Field(min_length=1, max_length=40)
+    kind: TransferKind
+    deed_date: date
+    executant_ids: list[int] = Field(min_length=1)
+    claimant_ids: list[int] = Field(min_length=1)
+    heir_ids: list[int] = []
+    consideration_inr: Money | None = None
+
+
+class MutationIn(BaseModel):
+    """The revenue-record update for a deed, matched to it by registration number."""
+
+    registration_no: str = Field(min_length=1, max_length=40)
+    status: MutationStatus
+    entry_date: date | None = None
+
+
+class ChargeIn(BaseModel):
+    """A loan secured on the parcel, from the EC or CERSAI."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    reference_no: str = Field(min_length=1, max_length=40)
+    lender_id: int
+    source: ChargeSource
+    amount_inr: Money
+    created_on: date
+    released_on: date | None = None
+
+
+class BundleIn(BaseModel):
+    """What POST /parcels/bundles accepts: the RoR and polygon, the deed chain, its mutations and the charges."""
+
+    parcel: ParcelIn
+    transfers: list[TransferIn] = []
+    mutations: list[MutationIn] = []
+    charges: list[ChargeIn] = []
+
+
+class PartyOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    kind: PartyKind
+    gender: Gender | None
+
+
+class ZoneOverlap(BaseModel):
+    """How much of the parcel lies in one restricted zone, as PostGIS measures it."""
+
+    zone_id: int
+    kind: ZoneKind
+    name: str
+    percent: float
+
+
+class Bundle(BundleIn):
+    """What every engine reads: the ingested records plus what the database adds. Clients cannot send these facts."""
+
+    parties: dict[int, PartyOut]  # everyone the records name: names to show, gender for the heir rule
+    polygon_area_sqm: float | None  # from the polygon, by PostGIS; None without a polygon
+    zone_overlaps: list[ZoneOverlap]  # every restricted zone the polygon touches, by PostGIS
+
+
+# ---- What the engines find (§9) ----
+
+FlagCode = Literal[
+    "BROKEN_LINK",
+    "EXCLUDED_HEIR",
+    "UNRELEASED_CHARGE",
+    "CIRCULAR_FLIP",
+    "RAPID_FLIP",
+    "ACTIVE_CHARGE",
+    "SHORT_HISTORY",
+    "LIEN_MISMATCH",
+    "RESTRICTED_OVERLAP",
+    "MUTATION_LAG",
+    "ROR_MISMATCH",
+    "AREA_VARIANCE",
+]
+
+
+class Flag(BaseModel):
+    """One problem an engine found, the measurement behind it and the records that prove it."""
+
+    code: FlagCode
+    severity: Severity
+    value: float  # the measurement; `detail` names its unit
+    detail: str  # one plain sentence
+    evidence_ids: list[str]  # registration numbers, charge references, zone IDs, the ULPIN
+
+
+class Chain(BaseModel):
+    """The rebuilt title chain (FR-2, FR-3)."""
+
+    owners: list[list[int]]  # who held the parcel before the first deed, then after each deed (party IDs)
+    deeds: list[TransferIn]  # oldest first: deeds[i] takes the parcel from owners[i] to owners[i + 1]
+    flags: list[Flag]
+
+
+class Gaps(BaseModel):
+    """Record gaps (FR-4) and how complete the evidence is."""
+
+    flags: list[Flag]
+    completeness: float  # share of the six evidence checks that pass; the risk model abstains below 0.67
+    missing: list[str]  # the checks that failed
+
+
+# ---- Responses ----
+
+
+class Ingested(BaseModel):
+    id: int
+    ulpin: str
+    bundle_hash: str
+    flag_count: int
+    worst_severity: Severity | None
+
+
+class ParcelOut(ParcelIn):
+    """A parcel's summary for the map panel and the dossier header."""
+
+    id: int
+    polygon_area_sqm: float | None
+    ror_holders: list[PartyOut]
+    bundle_hash: str
+    flag_count: int
+    worst_severity: Severity | None
+
+
+class ChainOut(Chain):
+    parties: dict[int, PartyOut]  # names for every party ID above
+    charges: list[ChargeIn]  # loans, drawn as side markers on the chain graph

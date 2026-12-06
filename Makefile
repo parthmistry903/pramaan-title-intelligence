@@ -17,8 +17,8 @@ reset: ## wipe the database and boot again from the seed
 	docker compose down --volumes
 	$(MAKE) up
 
-test: ## backend tests, inside the api container
-	docker compose exec api python -m pytest
+test: ## backend tests, inside the api container; the engines must keep at least 80% coverage
+	docker compose exec api python -m pytest --cov=app/engines --cov-report=term-missing --cov-fail-under=80
 
 lint: ## ruff for Python, ESLint and the TypeScript compiler for the frontend
 	docker compose exec api ruff check .

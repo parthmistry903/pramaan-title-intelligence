@@ -1,5 +1,7 @@
-"""Test fixtures: a separate test database and Redis db, seeded demo users, and an API client (ARCHITECTURE §14)."""
+"""Test fixtures: a separate test database and Redis db with the demo users and a small synthetic world, an API
+client, and a clean bundle for the engine tests (ARCHITECTURE §14)."""
 
+import copy
 import os
 
 from sqlalchemy.engine import make_url
@@ -14,14 +16,17 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 
-from app.data.seed import seed_users
+from app.data.seed import seed_parcels, seed_users
 from app.db import Base, create_tables, engine, redis_client
 from app.main import app
+from app.schemas import Bundle
+
+TEST_SEED, TEST_PARCELS = 7, 600  # small enough to load in about a second, big enough to inject every defect
 
 
 @pytest.fixture(scope="session", autouse=True)
-def database():
-    """Create the test database if needed, then fresh tables and the demo users, once per run."""
+def world():
+    """Fresh tables, the demo users and a small synthetic world in the test database, once per run."""
     server = create_engine(TEST_DB.set(database="postgres"), isolation_level="AUTOCOMMIT")
     with server.connect() as conn:
         if not conn.scalar(text("SELECT 1 FROM pg_database WHERE datname = 'pramaan_test'")):
@@ -30,6 +35,7 @@ def database():
     Base.metadata.drop_all(engine)
     create_tables()
     seed_users()
+    return seed_parcels(TEST_SEED, TEST_PARCELS)
 
 
 @pytest.fixture(autouse=True)
@@ -42,3 +48,66 @@ def empty_redis():
 def client():
     with TestClient(app) as test_client:
         yield test_client
+
+
+# A clean 35-year chain: Ramesh sells to Sunil (1991); Sunil dies and Asha, Vijay and Kavita inherit (2006); they
+# sell to Meera (2015), who repays a bank loan between 2016 and 2019. Every rule passes on it.
+CLEAN_BUNDLE = {
+    "parcel": {
+        "ulpin": "27002000012345",
+        "district": "Pune",
+        "taluka": "Haveli",
+        "village": "Wagholi",
+        "survey_no": "12/1",
+        "geometry": {"type": "Polygon", "coordinates": [[[73.99, 18.59], [73.991, 18.59], [73.991, 18.591], [73.99, 18.59]]]},
+        "recorded_area_sqm": 10_000,
+        "value_inr": 9_000_000,
+        "ror_holder_ids": [6],
+        "cersai_checked": True,
+    },
+    "transfers": [
+        {"registration_no": "HVL-1991-00001", "kind": "SALE", "deed_date": "1991-03-10", "executant_ids": [1],
+         "claimant_ids": [2], "consideration_inr": 150_000},
+        {"registration_no": "HVL-2006-00002", "kind": "INHERITANCE", "deed_date": "2006-07-01", "executant_ids": [2],
+         "claimant_ids": [3, 4, 5], "heir_ids": [3, 4, 5]},
+        {"registration_no": "HVL-2015-00003", "kind": "SALE", "deed_date": "2015-05-20", "executant_ids": [3, 4, 5],
+         "claimant_ids": [6], "consideration_inr": 4_500_000},
+    ],
+    "mutations": [
+        {"registration_no": "HVL-1991-00001", "status": "CERTIFIED", "entry_date": "1991-05-10"},
+        {"registration_no": "HVL-2006-00002", "status": "CERTIFIED", "entry_date": "2006-09-01"},
+        {"registration_no": "HVL-2015-00003", "status": "CERTIFIED", "entry_date": "2015-07-20"},
+    ],
+    "charges": [
+        {"reference_no": "HVL-M-2016-00004", "lender_id": 9, "source": "EC", "amount_inr": 2_000_000,
+         "created_on": "2016-01-10", "released_on": "2019-01-10"},
+        {"reference_no": "CERSAI-400000000005", "lender_id": 9, "source": "CERSAI", "amount_inr": 2_000_000,
+         "created_on": "2016-01-20", "released_on": "2019-01-10"},
+    ],
+    "parties": {
+        1: {"id": 1, "name": "Ramesh Patil", "kind": "INDIVIDUAL", "gender": "M"},
+        2: {"id": 2, "name": "Sunil Jadhav", "kind": "INDIVIDUAL", "gender": "M"},
+        3: {"id": 3, "name": "Asha Jadhav", "kind": "INDIVIDUAL", "gender": "F"},
+        4: {"id": 4, "name": "Vijay Jadhav", "kind": "INDIVIDUAL", "gender": "M"},
+        5: {"id": 5, "name": "Kavita Jadhav", "kind": "INDIVIDUAL", "gender": "F"},
+        6: {"id": 6, "name": "Meera Kale", "kind": "INDIVIDUAL", "gender": "F"},
+        7: {"id": 7, "name": "Anil Jadhav", "kind": "INDIVIDUAL", "gender": "M"},
+        8: {"id": 8, "name": "Deepak More", "kind": "INDIVIDUAL", "gender": "M"},
+        9: {"id": 9, "name": "Sahyadri Sahakari Bank", "kind": "BANK", "gender": None},
+    },
+    "polygon_area_sqm": 10_000,
+    "zone_overlaps": [],
+}  # fmt: skip
+
+
+@pytest.fixture
+def make_bundle():
+    """Builds CLEAN_BUNDLE after `edit` has changed a copy of it, for the engine tests."""
+
+    def make(edit=None) -> Bundle:
+        data = copy.deepcopy(CLEAN_BUNDLE)
+        if edit:
+            edit(data)
+        return Bundle.model_validate(data)
+
+    return make
