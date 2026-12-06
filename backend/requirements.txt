@@ -1,0 +1,14 @@
+# Backend dependencies, pinned (ARCHITECTURE §6). One image serves api, worker and seed.
+fastapi==0.165.2
+uvicorn==0.55.0
+sqlalchemy==2.1.10
+psycopg[binary]==3.3.9
+pyjwt==2.15.1
+bcrypt==5.1.0
+redis==8.2.0
+celery==5.7.0
+
+# Tests and lint (httpx2 powers FastAPI's TestClient)
+pytest==9.2.0
+httpx2==2.18.0
+ruff==0.17.6

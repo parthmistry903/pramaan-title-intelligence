@@ -1,0 +1,95 @@
+# The whole stack in one command, `make up` (ARCHITECTURE §5, NFR-9). Development setup: api and web hot-reload.
+# Values like ${POSTGRES_USER} come from .env (copied from .env.example on the first `make up`).
+# Only `web` is published (http://localhost:3000); the browser reaches the API through it, docs at /api/v1/docs.
+name: pramaan
+
+x-backend: &backend # shared by seed, api and worker: one image, one set of settings
+  build: ./backend
+  environment:
+    DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+    REDIS_URL: redis://redis:6379/0
+    JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+    COOKIE_SECURE: ${COOKIE_SECURE:-false}
+    ADMIN_EMAIL: ${ADMIN_EMAIL:?set ADMIN_EMAIL in .env}
+    ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD in .env}
+  volumes:
+    - ./backend:/code # live source, so code changes apply without a rebuild
+
+services:
+  db:
+    build: ./db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:8.12-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  seed: # runs once per `make up`, then exits; api and worker wait for it
+    <<: *backend
+    command: ["python", "-m", "app.data.seed"]
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    <<: *backend
+    # Only `web` can reach the api (no published port), so its X-Forwarded-For header (the real client IP,
+    # used by the login rate limit) is trusted.
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--no-access-log", "--forwarded-allow-ips", "*"]
+    depends_on:
+      seed: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  worker:
+    <<: *backend
+    command: ["celery", "-A", "app.worker", "worker", "--loglevel=INFO", "--concurrency=2"]
+    depends_on:
+      seed: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck: # a real round trip: queue the ping task and wait for its answer
+      test: ["CMD", "python", "-c", "from app.worker import ping; assert ping.delay().get(timeout=10) == 'pong'"]
+      interval: 30s
+      timeout: 15s
+      retries: 3
+      start_period: 20s
+
+  web:
+    build: ./frontend
+    environment:
+      API_URL: http://api:8000 # where next.config.ts proxies /api/v1/*
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules # keep the container's Linux packages, not the host's
+      - /app/.next
+    depends_on:
+      - api
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/login').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 10s
+      timeout: 30s # the first request compiles the page in development
+      retries: 10
+      start_period: 30s
+
+volumes:
+  pgdata:

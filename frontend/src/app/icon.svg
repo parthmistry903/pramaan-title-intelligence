@@ -1,0 +1,21 @@
+<svg width="128" height="128" viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- Outer ring -->
+  <rect x="2" y="2" width="124" height="124" rx="28"
+    stroke="#0F766E" stroke-width="3"/>
+  <!-- Dark background matching site -->
+  <rect x="12" y="12" width="104" height="104" rx="22" fill="#C9963A"/>
+  <!-- Subtle gold inner border -->
+  <rect x="12.5" y="12.5" width="103" height="103" rx="21.5"
+    stroke="#C9963A" stroke-width="1" stroke-opacity="0.18"/>
+  <path
+    fill-rule="evenodd"
+    fill="#161610"
+    d="M 38,100 L 38,28 L 72,28
+       A 20,20 0 0,1 72,68
+       L 50,68 L 50,100
+       L 44,106 Z
+       M 50,38 L 72,38
+       A 10,10 0 0,1 72,58
+       L 50,58 Z"
+  />
+</svg>

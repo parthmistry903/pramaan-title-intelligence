@@ -1,0 +1,19 @@
+# Secrets and local settings (NFR-8): only .env.example is committed
+.env
+
+# Python
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.coverage
+
+# Node / Next.js
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+playwright-report/
+test-results/
+
+# OS
+.DS_Store

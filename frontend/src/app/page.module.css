@@ -1,0 +1,83 @@
+/* Overview layout: a greeting, then the user's role in plain words (NFR-11). */
+
+.page {
+  display: grid;
+  gap: 1.5rem;
+  align-content: start;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 2rem 1rem 3rem;
+}
+
+.page h1 {
+  font-size: clamp(1.75rem, 3.6vw, 2.5rem);
+  letter-spacing: -0.02em;
+}
+
+.signedIn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-top: 0.6rem;
+  color: var(--text-muted);
+}
+
+.role {
+  display: grid;
+  gap: 1.25rem;
+  padding: 1.5rem;
+}
+
+.role h2 {
+  margin-bottom: 0.35rem;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.role p {
+  font-size: 1.0625rem;
+}
+
+.roleIcon {
+  display: inline-grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.problem {
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+  padding: 1.25rem;
+}
+
+.titleSkeleton {
+  width: min(22rem, 80%);
+  height: 2.75rem;
+}
+
+.panelSkeleton {
+  height: 8.5rem;
+  border-radius: var(--radius-lg);
+}
+
+@media (min-width: 768px) {
+  .page {
+    padding: 3rem 1.5rem 4rem;
+  }
+  .role {
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.4fr);
+    align-items: start;
+    gap: 2rem;
+    padding: 1.75rem;
+  }
+}

@@ -1,0 +1,596 @@
+/* Pramaan's design system: colour, type, depth and motion tokens, the page background, shared pieces and the
+   app shell (ARCHITECTURE §12). Page-specific layout lives next to each page in a *.module.css file. */
+
+/* ---------- Tokens. Dark "Obsidian" is the default; [data-theme="light"] is its matching light theme ---------- */
+:root {
+  color-scheme: dark;
+
+  /* Surfaces: warm near-black glass, lit by the logo's gold and teal */
+  --bg: #0b0b09;
+  --glow-1: rgb(201 150 58 / 0.17); /* logo gold, top left */
+  --glow-2: rgb(15 118 110 / 0.26); /* logo teal, right */
+  --contour: rgb(201 150 58 / 0.24); /* the topographic lines behind the first screen */
+  --surface: rgb(24 23 18 / 0.7);
+  --surface-raised: #1f1e18;
+  --border: rgb(255 240 210 / 0.08);
+  --border-strong: rgb(255 240 210 / 0.16);
+  --edge-light: rgb(255 240 210 / 0.07); /* the lit top edge of a glass panel */
+  --shadow: 0 24px 48px -24px rgb(0 0 0 / 0.8), 0 2px 8px rgb(0 0 0 / 0.4);
+  --shadow-lifted: 0 28px 56px -22px rgb(0 0 0 / 0.9), 0 4px 14px rgb(0 0 0 / 0.45);
+
+  --text: #f2eee6;
+  --text-muted: #aaa494;
+
+  /* The accent is the logo's gold. It marks actions, focus and the brand only, never risk or data,
+     because it sits close to the MEDIUM amber. */
+  --accent: #c9963a; /* fills, with --on-accent text */
+  --accent-strong: #ddb05a; /* hover fill */
+  --accent-ink: #d9ac5c; /* gold as icons, underlines and focus rings */
+  --accent-soft: rgb(201 150 58 / 0.14);
+  --on-accent: #161610;
+  --danger: #ff8f70;
+
+  /* Risk tiers: colour-blind-safe hues (Okabe-Ito), always shown next to a text label */
+  --risk-low: #3cc291;
+  --risk-medium: #f2aa2c;
+  --risk-high: #ff7d4d;
+  --risk-unclear: #aaa494;
+
+  /* Type: Atkinson Hyperlegible Next at weights 400-600 only; Mono for IDs, hashes and figures */
+  --font-sans: var(--font-atkinson), system-ui, sans-serif;
+  --font-mono: var(--font-atkinson-mono), ui-monospace, monospace;
+
+  /* Shape and motion */
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 18px;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --fast: 150ms;
+  --medium: 280ms;
+  --topbar-height: 60px;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f4f1e9;
+  --glow-1: rgb(201 150 58 / 0.24);
+  --glow-2: rgb(15 118 110 / 0.13);
+  --contour: rgb(15 118 110 / 0.2);
+  --surface: rgb(255 253 247 / 0.74);
+  --surface-raised: #ece7db;
+  --border: rgb(40 34 18 / 0.1);
+  --border-strong: rgb(40 34 18 / 0.2);
+  --edge-light: rgb(255 255 255 / 0.85);
+  --shadow: 0 24px 48px -28px rgb(48 38 16 / 0.3), 0 2px 8px rgb(48 38 16 / 0.06);
+  --shadow-lifted: 0 28px 56px -24px rgb(48 38 16 / 0.36), 0 4px 14px rgb(48 38 16 / 0.08);
+
+  --text: #161610;
+  --text-muted: #5d584b;
+  --accent: #c9963a;
+  --accent-strong: #b8862e;
+  --accent-ink: #8a6420;
+  --accent-soft: rgb(201 150 58 / 0.16);
+  --on-accent: #161610;
+  --danger: #a8380a;
+
+  /* Darker than the dark theme's, so chip labels stay >= 4.5:1 on their tint */
+  --risk-low: #066b4c;
+  --risk-medium: #875500;
+  --risk-high: #a8380a;
+  --risk-unclear: #5d584b;
+}
+
+/* ---------- Base and the page background ---------- */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* Fine grain over the whole page gives the surfaces texture without a visible pattern */
+html {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.06'/%3E%3C/svg%3E")
+    var(--bg);
+}
+
+body {
+  position: relative; /* anchors the contour layer below to the top of the page */
+  margin: 0;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Background layer 1: soft light from the logo's gold and teal, drifting slowly. It is fixed to the window, so
+   content scrolls over a still light (depth), and fixed layers never widen the page. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: -5%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(46rem 36rem at 14% 10%, var(--glow-1), transparent 70%),
+    radial-gradient(40rem 34rem at 94% 58%, var(--glow-2), transparent 70%);
+  animation: drift 36s ease-in-out infinite alternate;
+}
+
+@keyframes drift {
+  to {
+    transform: translate3d(3%, 2%, 0);
+  }
+}
+
+/* Background layer 2: topographic contour lines, the terrain every parcel sits on (public/contours.svg is the mask) */
+body::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: min(100svh, 1000px);
+  z-index: -1;
+  pointer-events: none;
+  background: var(--contour);
+  -webkit-mask: url("/contours.svg") center / cover no-repeat;
+  mask: url("/contours.svg") center / cover no-repeat;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 2px;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+/* ---------- Shared pieces ---------- */
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: inset 0 1px 0 var(--edge-light), var(--shadow);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0 1.1rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  color: var(--text);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color var(--fast) var(--ease-out),
+    border-color var(--fast) var(--ease-out),
+    transform var(--fast) var(--ease-out);
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.3),
+    0 10px 26px -12px var(--accent);
+}
+
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition:
+    color var(--fast) var(--ease-out),
+    background-color var(--fast) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .btn:hover:not(:disabled) {
+    border-color: var(--accent-ink);
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: var(--accent-strong);
+  }
+  .icon-btn:hover {
+    color: var(--text);
+    background: var(--surface-raised);
+  }
+}
+
+.field {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.field label {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.input {
+  width: 100%;
+  height: 2.75rem;
+  padding: 0 0.9rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  color: var(--text);
+  font: inherit;
+  transition:
+    border-color var(--fast) var(--ease-out),
+    box-shadow var(--fast) var(--ease-out);
+}
+
+.input:focus-visible {
+  outline: none;
+  border-color: var(--accent-ink);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.error {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  color: var(--danger);
+  font-size: 0.875rem;
+}
+
+.error svg {
+  flex: none;
+  margin-top: 0.1rem;
+}
+
+/* A role label: neutral and outlined, so it never looks like a risk tier */
+.badge {
+  display: inline-block;
+  padding: 0.05rem 0.5rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* A risk tier: its colour, a dot and its name; UNCLEAR is neutral and dashed so it never reads as a score */
+.tier {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.15rem 0.55rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.tier::before {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.tier-low {
+  color: var(--risk-low);
+  background: color-mix(in oklab, var(--risk-low) 14%, transparent);
+}
+
+.tier-medium {
+  color: var(--risk-medium);
+  background: color-mix(in oklab, var(--risk-medium) 14%, transparent);
+}
+
+.tier-high {
+  color: var(--risk-high);
+  background: color-mix(in oklab, var(--risk-high) 14%, transparent);
+}
+
+.tier-unclear {
+  color: var(--risk-unclear);
+  border: 1px dashed currentColor;
+}
+
+.tier-unclear::before {
+  background: transparent;
+  border: 1.5px solid currentColor;
+}
+
+.skeleton {
+  border-radius: var(--radius-sm);
+  background: linear-gradient(
+      90deg,
+      transparent 25%,
+      color-mix(in oklab, var(--text) 7%, transparent) 50%,
+      transparent 75%
+    )
+    var(--surface-raised);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* Content arrives with a short rise; --i staggers siblings */
+.rise {
+  animation: rise var(--medium) var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ---------- App shell: top bar ---------- */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  height: var(--topbar-height);
+  padding: 0 1rem;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in oklab, var(--bg) 72%, transparent);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+}
+
+.topbar-links {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.topbar-link {
+  position: relative;
+  padding: 0.45rem 0.7rem;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-weight: 500;
+  text-decoration: none;
+  transition: color var(--fast) var(--ease-out);
+}
+
+.topbar-link[aria-current="page"] {
+  color: var(--text);
+}
+
+.topbar-link[aria-current="page"]::after {
+  content: "";
+  position: absolute;
+  inset: auto 0.7rem calc(-1 * (var(--topbar-height) - 2.3rem) / 2) 0.7rem;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent-ink);
+}
+
+@media (hover: hover) {
+  .topbar-link:hover {
+    color: var(--text);
+  }
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+.user-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  height: 2.5rem;
+  padding: 0 0.6rem 0 0.3rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.user-skeleton {
+  width: 9rem;
+  height: 2.5rem;
+  border-radius: 999px;
+}
+
+/* The account menu is a native popover (Esc and outside clicks close it); it sits under the top bar's right edge */
+.user-menu {
+  position: fixed;
+  inset: calc(var(--topbar-height) + 6px) 1rem auto auto;
+  width: min(18rem, calc(100vw - 2rem));
+  margin: 0;
+  padding: 1rem;
+  color: var(--text);
+}
+
+.user-menu[popover]:popover-open {
+  display: grid;
+  gap: 0.35rem;
+  animation: rise var(--fast) var(--ease-out);
+}
+
+.user-menu .btn {
+  margin-top: 0.6rem;
+  width: 100%;
+}
+
+@media (max-width: 639px) {
+  .user-name,
+  .user-button .badge {
+    display: none;
+  }
+  .user-button {
+    padding: 0.3rem;
+  }
+  .user-skeleton {
+    width: 2.5rem;
+  }
+}
+
+@media (min-width: 768px) {
+  .topbar {
+    padding: 0 1.5rem;
+  }
+  .user-menu {
+    right: 1.5rem;
+  }
+}
+
+/* The theme button shows the theme it switches to */
+:root[data-theme="dark"] .when-light,
+:root[data-theme="light"] .when-dark {
+  display: none;
+}
+
+/* ---------- App shell: disclaimer footer (ARCHITECTURE §17), on every screen ---------- */
+.disclaimer {
+  margin-top: auto;
+  border-top: 1px solid var(--border);
+  background: color-mix(in oklab, var(--bg) 70%, transparent);
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.disclaimer-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 2rem;
+}
+
+.disclaimer h2 {
+  margin-bottom: 0.75rem;
+  color: var(--text);
+  font-size: 0.8125rem;
+  letter-spacing: 0.02em;
+}
+
+.disclaimer ul {
+  display: grid;
+  gap: 0.75rem 1.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.disclaimer strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+@media (min-width: 768px) {
+  .disclaimer ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1100px) {
+  .disclaimer ul {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}

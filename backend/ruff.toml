@@ -1,0 +1,2 @@
+# Lint and format settings for `ruff check` and `ruff format` (ARCHITECTURE §14).
+line-length = 120
