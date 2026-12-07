@@ -35,6 +35,10 @@ test.describe("an analyst", () => {
     await expect(risk.getByRole("button", { name: "Scoring…" })).toBeDisabled();
     await expect(risk.getByRole("button", { name: "Re-score" })).toBeEnabled({ timeout: 20_000 });
     await expect(risk.getByRole("alert")).toHaveCount(0);
+
+    // Analysts verify titles; they do not trade (P5): no Price & lock, no Options page
+    await expect(page.getByRole("region", { name: "Price & lock" })).toHaveCount(0);
+    await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Options" })).toHaveCount(0);
   });
 });
 

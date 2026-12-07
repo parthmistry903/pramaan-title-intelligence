@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
 from app.db import engine, redis_client
-from app.routes import auth, jobs, model, parcels
+from app.routes import auth, jobs, model, options, parcels
 
 
 class JsonFormatter(logging.Formatter):
@@ -51,7 +51,7 @@ async def log_requests(request: Request, call_next):
     return response
 
 
-for router in (auth.router, parcels.router, jobs.router, model.router):
+for router in (auth.router, parcels.router, jobs.router, model.router, options.router):
     app.include_router(router, prefix="/api/v1")
 
 

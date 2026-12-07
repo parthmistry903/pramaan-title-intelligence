@@ -1,14 +1,15 @@
 """Database tables (ARCHITECTURE §8)."""
 
+import uuid
 from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
 from typing import Literal
 
 from geoalchemy2 import Geometry, WKBElement
-from sqlalchemy import ARRAY, DateTime, Enum, ForeignKey, Integer, Numeric, String, func
+from sqlalchemy import ARRAY, CheckConstraint, DateTime, Enum, ForeignKey, Integer, Numeric, String, func
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
 
@@ -22,6 +23,9 @@ class Role(StrEnum):
     ADMIN = "ADMIN"
 
 
+TRADERS = (Role.BUYER, Role.DEVELOPER, Role.ADMIN)  # the roles that may price, hold and settle options (§11)
+
+
 # Allowed values of the record columns. Pydantic rejects anything else at the API (a 422), so they are text columns.
 PartyKind = Literal["INDIVIDUAL", "COMPANY", "BANK"]
 Gender = Literal["F", "M"]
@@ -31,6 +35,8 @@ ChargeSource = Literal["EC", "CERSAI"]
 ZoneKind = Literal["FOREST", "WATER_BUFFER", "GOVT_LAND"]
 Severity = Literal["HIGH", "MEDIUM", "LOW"]
 RiskTier = Literal["LOW", "MEDIUM", "HIGH", "UNCLEAR"]  # UNCLEAR: too little evidence to score (§9)
+OptionKind = Literal["SINGLE", "BASKET"]
+OptionState = Literal["ISSUED", "ESCROW_LOCKED", "CURE_PENDING", "EXERCISED", "REFUNDED", "EXPIRED"]  # escrow.NEXT
 
 MONEY = Numeric(14, 2)  # rupees (ARCHITECTURE §7)
 PARTY_IDS = ARRAY(Integer)  # a deed's parties are always read with the deed, so no join table (§15)
@@ -163,6 +169,54 @@ class RiskScore(Base):
     abstained: Mapped[bool]
     reasons: Mapped[list[dict]] = mapped_column(JSONB)  # the five biggest SHAP contributions as sentences
     completeness: Mapped[float]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Option(Base):
+    """A bayana option: the right to buy parcels at the strike until the expiry date, priced from a quote (FR-7, FR-8).
+    `version` goes up with every transition, so a request made from an older read is refused (NFR-5)."""
+
+    __tablename__ = "options"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[OptionKind]
+    parcel_ids: Mapped[list[int]] = mapped_column(ARRAY(Integer))
+    holder_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    seller_party_id: Mapped[int] = mapped_column(ForeignKey("parties.id"))  # who is paid: the parcel's current owner
+    strike_inr: Mapped[Decimal] = mapped_column(MONEY)
+    premium_inr: Mapped[Decimal] = mapped_column(MONEY)  # the bayana
+    expiry_date: Mapped[date]  # the last day it may be exercised
+    state: Mapped[OptionState]
+    version: Mapped[int]
+    quote: Mapped[dict] = mapped_column(JSONB)  # the price and everything it was computed from (schemas.Quote)
+    history: Mapped[list[dict]] = mapped_column(JSONB)  # every state it has been in: state, version, when
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+    # Its ledger legs, oldest first. Read-only here: legs are only ever added as rows (escrow.legs)
+    entries: Mapped[list["LedgerEntry"]] = relationship(order_by="LedgerEntry.id", viewonly=True)
+
+
+class LedgerEntry(Base):
+    """One leg of a double-entry transaction (FR-8). Each leg is a debit or a credit, never both; every `txn_id` sums to
+    zero; a balance is debits − credits and is never stored (§8).
+
+    ponytail: rows are only ever added by the code; revoke UPDATE and DELETE from the app's database role to make the
+    ledger append-only in the database too."""
+
+    __tablename__ = "ledger_entries"
+    __table_args__ = (
+        CheckConstraint("(debit_inr > 0 AND credit_inr = 0) OR (debit_inr = 0 AND credit_inr > 0)", name="one_side"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    txn_id: Mapped[uuid.UUID]  # the legs of one transaction share it
+    option_id: Mapped[int | None] = mapped_column(ForeignKey("options.id"), index=True)  # None for faucet postings
+    account: Mapped[str] = mapped_column(String(40), index=True)  # e.g. wallet:user:3 (escrow.py names them)
+    debit_inr: Mapped[Decimal] = mapped_column(MONEY)
+    credit_inr: Mapped[Decimal] = mapped_column(MONEY)
+    memo: Mapped[str] = mapped_column(String(120))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

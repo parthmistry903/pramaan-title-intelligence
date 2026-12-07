@@ -21,6 +21,9 @@ x-backend: &backend # shared by seed, api and worker: one image, one set of sett
 services:
   db:
     build: ./db
+    # A tiny init process as PID 1 reaps stray processes. Without it the postmaster was PID 1: a healthcheck that timed
+    # out under load left its pg_isready to the postmaster, whose abnormal exit made PostgreSQL restart every connection
+    init: true
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
@@ -50,8 +53,10 @@ services:
   api:
     <<: *backend
     # Only `web` can reach the api (no published port), so its X-Forwarded-For header (the real client IP,
-    # used by the login rate limit) is trusted.
-    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--no-access-log", "--forwarded-allow-ips", "*"]
+    # used by the login rate limit) is trusted. Idle connections stay open longer than any client reuses one (web's
+    # Node agent: 5 s; Caddy: 2 min). At uvicorn's default 5 s, the proxy sometimes reused a socket the api had just
+    # closed, and the request failed (ECONNRESET → 500) under load.
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--no-access-log", "--forwarded-allow-ips", "*", "--timeout-keep-alive", "150"]
     depends_on:
       seed: { condition: service_completed_successfully }
       redis: { condition: service_healthy }

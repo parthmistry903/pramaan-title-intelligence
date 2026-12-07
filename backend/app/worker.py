@@ -1,19 +1,20 @@
-"""Celery app for slow work: scoring parcels and retraining the model. Every task retries with backoff, then lands in a
-dead-letter list (FR-6, NFR-2, NFR-3, NFR-6)."""
+"""Celery app for slow work: scoring parcels, pricing options and retraining the model. Every task retries with backoff,
+then lands in a dead-letter list (FR-6, FR-7, NFR-2, NFR-3, NFR-6)."""
 
 import json
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
+from decimal import Decimal
 
 from celery import Celery, Task
 from sqlalchemy import insert, select, update
 
 from app.bundle import fingerprint, load_bundles
-from app.config import ARTIFACTS_DIR, AS_OF, REDIS_URL
+from app.config import ARTIFACTS_DIR, AS_OF, REDIS_URL, SEED
 from app.db import SessionLocal, redis_client
-from app.engines import risk
+from app.engines import chain, features, pricing, risk
 from app.ml import train
 from app.models import Parcel, RiskScore
-from app.schemas import Risk
+from app.schemas import Quote, Risk
 
 DEAD_LETTER_KEY = "dead_letter"  # a Redis list; the admin page reads it (P6)
 PARCEL_CACHE = "parcel:{}"  # GET /parcels/{id} caches its answer here; a new score deletes it (cache-aside)
@@ -48,6 +49,45 @@ def ping() -> str:
 def score_parcel(parcel_id: int) -> dict:
     """A fresh score for one parcel: its probability, tier and reasons, or UNCLEAR (FR-6)."""
     return score_parcels([parcel_id])[0].model_dump(mode="json")
+
+
+@celery_app.task
+def quote_option(holder_id: int, parcel_id: int, strike_inr: str, expiry_date: str) -> dict:
+    """Price a parcel's bayana for one buyer (FR-7): the lattice price is the premium, Monte Carlo checks it and the
+    static DCF is the baseline. The quote keeps the score, flags and terms it came from; POST /options issues it."""
+    with SessionLocal() as db:
+        bundle = load_bundles(db, [parcel_id])[parcel_id]
+        score = db.scalar(
+            select(RiskScore).where(RiskScore.parcel_id == parcel_id).order_by(RiskScore.id.desc()).limit(1)
+        )
+    if score is None or score.probability is None:  # the route refuses these; the records changed in between
+        raise ValueError(f"Parcel {parcel_id} has no risk probability to price with")
+    flags, _ = features.findings(bundle, AS_OF)
+    deeds = chain.in_order(bundle.transfers)
+    # ponytail: co-owners share one seller account (the first current owner); pay each co-owner's share if settlement
+    # must be per person
+    seller = (deeds[-1].claimant_ids if deeds else bundle.parcel.ror_holder_ids)[0]
+    value, strike, expiry = bundle.parcel.value_inr, Decimal(strike_inr), date.fromisoformat(expiry_date)
+    years = (expiry - date.today()).days / 365
+    price = pricing.price(float(value), score.probability, [flag.code for flag in flags], float(strike), years, SEED)
+    quote = Quote(
+        **dict(price),
+        holder_id=holder_id,
+        parcel_id=parcel_id,
+        ulpin=bundle.parcel.ulpin,
+        village=bundle.parcel.village,
+        survey_no=bundle.parcel.survey_no,
+        seller_party_id=seller,
+        seller_name=bundle.parties[seller].name,
+        value_inr=value,
+        risk_probability=score.probability,
+        model_version=score.model_version,
+        strike_inr=strike,
+        expiry_date=expiry,
+        years=years,
+        quoted_at=datetime.now(UTC),
+    )
+    return quote.model_dump(mode="json")
 
 
 @celery_app.task

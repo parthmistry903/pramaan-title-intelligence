@@ -1,32 +1,18 @@
 "use client";
-// Parcel dossier (FR-2–FR-4, FR-6): reads top to bottom like an advocate's report: the parcel's record, its dispute
-// risk, its title chain, then the gaps between its records. Later phases add their sections in reading order: price
-// and lock (P5), what-if (P6).
+// Parcel dossier (FR-2–FR-4, FR-6, FR-7): reads top to bottom like an advocate's report: the parcel's record, its
+// dispute risk, its title chain, the gaps between its records, then the deal: price and lock the bayana (not for
+// analysts, who do not trade). P6 adds what-if before the deal.
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ChainGraph } from "@/components/ChainGraph";
 import { Icon } from "@/components/Icon";
 import { RiskChip, SeverityChip } from "@/components/SeverityChip";
-import { useApi, useMe, type Chain, type Flag, type FlagCode, type Gaps, type Parcel } from "@/lib/api";
-import { rupees, sqm } from "@/lib/format";
+import { useApi, useMe, type Chain, type Flag, type Gaps, type Parcel } from "@/lib/api";
+import { count, FLAGS, rupees, sqm } from "@/lib/format";
 import styles from "./dossier.module.css";
+import { PriceSection } from "./PriceSection";
 import { Evidence, RiskSection } from "./RiskSection";
 
-// Each flag in plain words, and how to read its value (ARCHITECTURE §9)
-const FLAGS: Record<FlagCode, [title: string, value: (v: number) => string]> = {
-  BROKEN_LINK: ["Broken link in the chain", (v) => count(v, "party differs", "parties differ")],
-  EXCLUDED_HEIR: ["Legal heir left out", (v) => count(v, "heir", "heirs")],
-  UNRELEASED_CHARGE: ["Sold while mortgaged", rupees],
-  CIRCULAR_FLIP: ["Circular flip", (v) => `${v} years`],
-  RAPID_FLIP: ["Rapid flip", (v) => count(v, "day", "days")],
-  ACTIVE_CHARGE: ["Active loan", rupees],
-  SHORT_HISTORY: ["Short history", (v) => `${v} years`],
-  LIEN_MISMATCH: ["Loan missing from the EC", rupees],
-  RESTRICTED_OVERLAP: ["Restricted land", (v) => `${v}% of the parcel`],
-  MUTATION_LAG: ["Late mutation", (v) => `${v} months`],
-  ROR_MISMATCH: ["RoR not updated", (v) => count(v, "holder differs", "holders differ")],
-  AREA_VARIANCE: ["Area mismatch", (v) => `${v}%`],
-};
 const WORST_FIRST = { HIGH: 0, MEDIUM: 1, LOW: 2 };
 const CHECKS = 6; // the evidence checks behind completeness (ARCHITECTURE §9)
 
@@ -142,6 +128,8 @@ export default function DossierPage() {
         <Completeness gaps={gaps.data} />
         <FlagList flags={gaps.data.flags} clean="No gaps: the records agree with each other." />
       </section>
+
+      {user.role !== "ANALYST" && <PriceSection key={p.id} parcel={p} />}
     </main>
   );
 }
@@ -194,8 +182,4 @@ function mapLink(parcel: Parcel) {
   if (!ring) return "/map";
   const [lon, lat] = [0, 1].map((k) => ring.reduce((sum, vertex) => sum + vertex[k], 0) / ring.length);
   return `/map#16.5/${lat.toFixed(5)}/${lon.toFixed(5)}`;
-}
-
-function count(n: number, one: string, many: string) {
-  return `${n} ${n === 1 ? one : many}`;
 }

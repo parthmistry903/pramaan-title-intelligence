@@ -14,6 +14,7 @@ const LINKS: { href: string; label: string; roles?: Role[] }[] = [
   { href: "/", label: "Overview" },
   { href: "/map", label: "Map" },
   { href: "/model", label: "Model" },
+  { href: "/options", label: "Options", roles: ["BUYER", "DEVELOPER", "ADMIN"] },
 ];
 
 export function Nav() {

@@ -1,4 +1,7 @@
-// Numbers, money, dates and shares the way an Indian land record writes them: ₹12,99,67,000 and 29 Aug 1992 (§12).
+// Numbers, money, dates and shares the way an Indian land record writes them: ₹12,99,67,000 and 29 Aug 1992 (§12);
+// and each flag in plain words.
+import type { FlagCode } from "@/lib/api";
+
 const RUPEES = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
 const RUPEES_SHORT = new Intl.NumberFormat("en-IN", {
   style: "currency",
@@ -17,3 +20,20 @@ export const sqm = (area: number) => `${WHOLE.format(area)} m²`;
 export const day = (iso: string) => DAY.format(new Date(iso));
 export const moment = (iso: string) => MOMENT.format(new Date(iso)); // a timestamp, in the reader's own time zone
 export const percent = (p: number) => (p < 0.005 ? "<1%" : `${Math.round(p * 100)}%`);
+export const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** Each flag in plain words, and how to read its value (ARCHITECTURE §9) */
+export const FLAGS: Record<FlagCode, [title: string, value: (v: number) => string]> = {
+  BROKEN_LINK: ["Broken link in the chain", (v) => count(v, "party differs", "parties differ")],
+  EXCLUDED_HEIR: ["Legal heir left out", (v) => count(v, "heir", "heirs")],
+  UNRELEASED_CHARGE: ["Sold while mortgaged", rupees],
+  CIRCULAR_FLIP: ["Circular flip", (v) => `${v} years`],
+  RAPID_FLIP: ["Rapid flip", (v) => count(v, "day", "days")],
+  ACTIVE_CHARGE: ["Active loan", rupees],
+  SHORT_HISTORY: ["Short history", (v) => `${v} years`],
+  LIEN_MISMATCH: ["Loan missing from the EC", rupees],
+  RESTRICTED_OVERLAP: ["Restricted land", (v) => `${v}% of the parcel`],
+  MUTATION_LAG: ["Late mutation", (v) => `${v} months`],
+  ROR_MISMATCH: ["RoR not updated", (v) => count(v, "holder differs", "holders differ")],
+  AREA_VARIANCE: ["Area mismatch", (v) => `${v}%`],
+};

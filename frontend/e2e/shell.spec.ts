@@ -29,7 +29,8 @@ for (const role of ROLES) {
 
     await expect(page).toHaveURL(/\/$/);
     await expect(page.getByRole("heading", { name: `Welcome, ${role.name}.` })).toBeVisible();
-    await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Overview" })).toBeVisible();
+    // Map is in every role's bar at every width (below 768 px the logo stands in for the Overview link)
+    await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Map" })).toBeVisible();
     await expect(page.getByText("Synthetic data.")).toBeVisible();
 
     await page.locator(".user-button").click();

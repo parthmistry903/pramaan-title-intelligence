@@ -1,5 +1,6 @@
-"""Test fixtures: a separate test database, Redis db and model folder with the demo users, a small synthetic world and a
-model trained on it; an API client; and a clean bundle for the engine tests (ARCHITECTURE §14)."""
+"""Test fixtures: a separate test database, Redis db and model folder with the demo users and their wallets, a small
+synthetic world and a model trained on it; an API client; Celery run in-process; and a clean bundle for the engine tests
+(ARCHITECTURE §14)."""
 
 import copy
 import os
@@ -18,7 +19,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 
-from app.data.seed import seed_model, seed_parcels, seed_users
+from app.data.seed import seed_model, seed_parcels, seed_users, seed_wallets
 from app.db import Base, create_tables, engine, redis_client
 from app.main import app
 from app.schemas import Bundle
@@ -33,7 +34,7 @@ TEST_SEED, TEST_PARCELS = 7, 600  # small enough to load in about a second, big 
 
 @pytest.fixture(scope="session", autouse=True)
 def world():
-    """Fresh tables, the demo users, a small synthetic world and a model trained on it, once per run."""
+    """Fresh tables, the demo users and their wallets, a small synthetic world and a model trained on it, once per run."""
     server = create_engine(TEST_DB.set(database="postgres"), isolation_level="AUTOCOMMIT")
     with server.connect() as conn:
         if not conn.scalar(text("SELECT 1 FROM pg_database WHERE datname = 'pramaan_test'")):
@@ -42,6 +43,7 @@ def world():
     Base.metadata.drop_all(engine)
     create_tables()
     seed_users()
+    seed_wallets()
     world = seed_parcels(TEST_SEED, TEST_PARCELS)
     seed_model()
     return world
@@ -57,6 +59,14 @@ def empty_redis():
 def client():
     with TestClient(app) as test_client:
         yield test_client
+
+
+@pytest.fixture
+def eager():
+    """Run queued tasks at once, inside the test (their results stay in Redis for /jobs and POST /options)."""
+    celery_app.conf.task_always_eager = True
+    yield
+    celery_app.conf.task_always_eager = False
 
 
 # A clean 35-year chain: Ramesh sells to Sunil (1991); Sunil dies and Asha, Vijay and Kavita inherit (2006); they

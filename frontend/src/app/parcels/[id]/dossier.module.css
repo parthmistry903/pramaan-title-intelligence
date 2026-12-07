@@ -334,6 +334,61 @@
   font-size: 1rem;
 }
 
+/* ---------- Price & lock (P5) ---------- */
+.priceForm {
+  display: grid;
+  gap: 1rem;
+  align-items: start;
+}
+
+/* .btn is a global class: a module selector must say so, or it names a local class that matches nothing */
+.priceForm :global(.btn) {
+  justify-self: start;
+}
+
+.hint {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+/* The quote reads as one block under the form: the premium, the three methods, then why */
+.quote {
+  display: grid;
+  gap: 1rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border);
+}
+
+.quote .facts {
+  margin: 0;
+}
+
+.facts .sub {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+.issue {
+  justify-self: start;
+}
+
+.issued {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+}
+
+.issued p {
+  flex: 1 1 18rem;
+}
+
 .problem {
   display: grid;
   gap: 1rem;
@@ -368,5 +423,12 @@
   }
   .sides {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  /* Strike and date side by side, the button on their line */
+  .priceForm {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  }
+  .priceForm :global(.btn) {
+    margin-top: 1.6rem; /* level with the inputs, under their labels */
   }
 }

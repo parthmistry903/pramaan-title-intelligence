@@ -197,6 +197,76 @@ export type ModelCard = {
 /** GET /parcels/search */
 export type SearchHit = Omit<MapParcel, "flag_count"> & { center: [number, number] | null };
 
+// ---- Options and escrow (FR-7, FR-8). Prices are numbers (the engine's floats); stored money is a string. ----
+
+/** POST /options/quote → GET /jobs/{id}: a priced bayana and everything it was computed from */
+export type Quote = {
+  holder_id: number;
+  parcel_id: number;
+  ulpin: string;
+  village: string;
+  survey_no: string;
+  seller_party_id: number;
+  seller_name: string;
+  value_inr: string;
+  risk_probability: number;
+  model_version: string;
+  strike_inr: string;
+  expiry_date: string;
+  years: number;
+  quoted_at: string;
+  spot_inr: number; // S₀: the value after the expected loss and the cure delay
+  cure_months: number;
+  cure_flag: FlagCode | null;
+  lattice_inr: number; // the premium
+  monte_carlo_inr: number;
+  monte_carlo_stderr_inr: number;
+  static_dcf_inr: number;
+  rate: number;
+  volatility: number;
+  lgd: number;
+  steps: number;
+  paths: number;
+  seed: number;
+};
+
+export type OptionState = "ISSUED" | "ESCROW_LOCKED" | "CURE_PENDING" | "EXERCISED" | "REFUNDED" | "EXPIRED";
+
+/** One ledger leg: a debit or a credit to one account (balance = debits − credits) */
+export type Entry = {
+  txn_id: string;
+  account: string;
+  debit_inr: string;
+  credit_inr: string;
+  memo: string;
+  created_at: string;
+};
+
+/** An option as its holder sees it; `allowed` lists the moves the lifecycle permits today */
+export type BayanaOption = {
+  id: number;
+  kind: "SINGLE" | "BASKET";
+  parcel_ids: number[];
+  holder_id: number;
+  seller_party_id: number;
+  strike_inr: string;
+  premium_inr: string;
+  expiry_date: string;
+  state: OptionState;
+  version: number;
+  quote: Quote;
+  history: { state: OptionState; version: number; at: string }[];
+  created_at: string;
+  updated_at: string;
+  allowed: OptionState[];
+};
+
+/** GET /options/{id}, and what issuing or moving an option answers */
+export type OptionDetail = BayanaOption & { entries: Entry[] };
+
+/** GET /options */
+export type Wallet = { balance_inr: string; options: BayanaOption[] };
+
 export const ROLE_LABEL: Record<Role, string> = {
   ANALYST: "Analyst",
   DEVELOPER: "Developer",

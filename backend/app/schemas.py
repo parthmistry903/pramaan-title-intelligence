@@ -3,13 +3,17 @@
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
+from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
 
+from app.engines import escrow
 from app.models import (
     ChargeSource,
     Gender,
     MutationStatus,
+    OptionKind,
+    OptionState,
     PartyKind,
     RiskTier,
     Role,
@@ -268,3 +272,119 @@ class SearchHit(BaseModel):
     worst_severity: Severity | None
     risk_tier: RiskTier | None
     center: tuple[float, float] | None  # [longitude, latitude] to fly to; None when the parcel has no polygon
+
+
+# ---- Options and escrow (FR-7, FR-8) ----
+
+
+class Price(BaseModel):
+    """What pricing.price() returns: one parcel's bayana priced three ways, with the model's settings (FR-7, §9).
+    Rupees are floats here; the premium is rounded once, when an option stores it."""
+
+    spot_inr: float  # S₀: the value less the expected loss from a failed title, discounted for the cure delay
+    cure_months: int  # the longest expected cure among the parcel's flags
+    cure_flag: FlagCode | None  # the flag that sets it
+    lattice_inr: float  # CRR binomial lattice: the premium
+    monte_carlo_inr: float  # antithetic Monte Carlo: the lattice's check
+    monte_carlo_stderr_inr: float
+    static_dcf_inr: float  # the baseline: blind to risk, cure delay and the value of waiting
+    rate: float
+    volatility: float
+    lgd: float
+    steps: int
+    paths: int
+    seed: int
+
+
+class Quote(Price):
+    """The quote_option job's result: a price with the parcel, score and terms it came from. POST /options issues an
+    option from it, and the option keeps it as its audit trail."""
+
+    holder_id: int  # who asked for it: only they may issue it
+    parcel_id: int
+    ulpin: str
+    village: str
+    survey_no: str
+    seller_party_id: int  # the parcel's current owner, who is paid
+    seller_name: str
+    value_inr: Decimal
+    risk_probability: float
+    model_version: str
+    strike_inr: Decimal
+    expiry_date: date
+    years: float  # time to expiry when quoted
+    quoted_at: datetime
+
+
+class QuoteIn(BaseModel):
+    parcel_id: int = Field(ge=1, le=2**31 - 1)
+    strike_inr: Money | None = None  # the agreed price; the parcel's value when left out
+    expiry_date: date | None = None  # the last day to exercise; about six months away when left out
+
+
+class IssueIn(BaseModel):
+    quote_id: str = Field(min_length=1, max_length=64)  # the job ID that POST /options/quote returned
+
+
+class TransitionIn(BaseModel):
+    to: OptionState
+    expected_version: int = Field(ge=1)  # the version the client last read: any other is a 409 (NFR-5)
+
+
+class Step(BaseModel):
+    """One state an option has been in."""
+
+    state: OptionState
+    version: int
+    at: datetime
+
+
+class Entry(BaseModel):
+    """One ledger leg: a debit or a credit to one account."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    txn_id: UUID
+    account: str
+    debit_inr: Decimal
+    credit_inr: Decimal
+    memo: str
+    created_at: datetime
+
+
+class OptionOut(BaseModel):
+    """An option as its holder sees it, with the moves they may make today."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    kind: OptionKind
+    parcel_ids: list[int]
+    holder_id: int
+    seller_party_id: int
+    strike_inr: Decimal
+    premium_inr: Decimal
+    expiry_date: date
+    state: OptionState
+    version: int
+    quote: Quote
+    history: list[Step]
+    created_at: datetime
+    updated_at: datetime
+
+    @computed_field
+    @property
+    def allowed(self) -> list[OptionState]:
+        """The states it may move to today, from the lifecycle itself, so a client never offers an illegal move."""
+        return escrow.allowed(self.state, self.expiry_date, date.today())
+
+
+class OptionDetail(OptionOut):
+    entries: list[Entry]  # its ledger legs, oldest first
+
+
+class Wallet(BaseModel):
+    """GET /options: the caller's virtual balance and their options, newest first."""
+
+    balance_inr: Decimal
+    options: list[OptionOut]

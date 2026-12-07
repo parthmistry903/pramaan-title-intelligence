@@ -1,0 +1,352 @@
+/* Options (FR-8): the wallet, the options list and the chosen option's lifecycle, moves and ledger. */
+
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  align-content: start;
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+}
+
+.header {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.header h1 {
+  font-size: clamp(1.75rem, 3.6vw, 2.5rem);
+  letter-spacing: -0.02em;
+}
+
+.lede {
+  max-width: 46rem;
+  font-size: 1.0625rem;
+}
+
+/* ---------- Wallet: the page's one headline number ---------- */
+.wallet {
+  display: grid;
+  gap: 0.35rem;
+  padding: 1.25rem;
+}
+
+.wallet h2 {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.figure {
+  font-size: clamp(2rem, 6vw, 2.75rem);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+.empty {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+  padding: 1.25rem;
+}
+
+/* ---------- The list beside the chosen option (from 1024 px), above it on smaller screens ---------- */
+.layout {
+  display: grid;
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: grid;
+  gap: 0.25rem;
+  width: 100%;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--fast) var(--ease-out);
+}
+
+/* The chosen option is the active tab: the accent marks it, as it marks the active page in the top bar */
+.item[aria-pressed="true"] {
+  border-color: var(--accent-ink);
+  box-shadow: inset 3px 0 0 var(--accent-ink);
+}
+
+@media (hover: hover) {
+  .item:hover {
+    border-color: var(--border-strong);
+  }
+}
+
+.itemHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem 0.75rem;
+}
+
+/* ---------- The chosen option ---------- */
+.detail {
+  display: grid;
+  gap: 1.25rem;
+  padding: 1.25rem;
+}
+
+.detailHead {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.detailHead h2 {
+  font-size: 1.375rem;
+}
+
+.kicker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+/* Cells wrap and the last row stretches; the border colour shows through as hairlines between them */
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--border);
+}
+
+.facts > div {
+  flex: 1 1 8.5rem; /* two to a row on a phone, four on a wide screen */
+  padding: 0.7rem 1rem;
+  background: var(--surface-raised);
+}
+
+.facts dt {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.facts dd {
+  margin: 0.15rem 0 0;
+  font-weight: 500;
+}
+
+/* Lifecycle: stages joined by a line, in the text colour (a state is not a risk). Done stages are filled, the current
+   one is ringed, the road ahead is hollow. A column on phones, a row from 640 px. */
+.stepper {
+  display: grid;
+  gap: 0.9rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stepper li {
+  position: relative;
+  display: grid;
+  gap: 0.1rem;
+  padding-left: 1.6rem;
+}
+
+.stepper li::before {
+  content: "";
+  position: absolute;
+  top: 0.3rem;
+  left: 0;
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 2px solid var(--text-muted);
+  border-radius: 50%;
+  background: var(--surface-raised);
+}
+
+.stepper li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 1.3rem;
+  bottom: -0.75rem;
+  left: calc(0.375rem - 1px);
+  width: 2px;
+  background: var(--border-strong);
+}
+
+.stepper li[data-step="done"]::before,
+.stepper li[data-step="current"]::before {
+  border-color: var(--text);
+  background: var(--text);
+}
+
+.stepper li[data-step="current"]::before {
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--text) 18%, transparent);
+}
+
+.stepper li[data-step="done"]::after {
+  background: var(--text-muted);
+}
+
+.stepper li[data-step="ahead"] {
+  color: var(--text-muted);
+}
+
+.stepName {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.stepWhen {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.moves {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.ended {
+  color: var(--text-muted);
+}
+
+/* ---------- Ledger ---------- */
+.ledger {
+  display: grid;
+  gap: 0.75rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border);
+}
+
+.ledger h3 {
+  font-size: 1rem;
+}
+
+/* The table scrolls inside its panel on a narrow phone; the page never does */
+.tableWrap {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+}
+
+.table th,
+.table td {
+  padding: 0.5rem 0.4rem;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.table th:first-child,
+.table td:first-child {
+  padding-left: 0;
+  text-align: left;
+  white-space: normal;
+}
+
+.table thead th {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.table tbody th {
+  font-weight: 500;
+}
+
+/* Each transaction opens with what it was and when; its legs follow */
+.table .txn th {
+  padding-top: 1rem;
+  font-weight: 600;
+}
+
+.txn :global(.mono) {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+.problem {
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+  padding: 1.25rem;
+}
+
+.titleSkeleton {
+  width: min(16rem, 70%);
+  height: 2.75rem;
+}
+
+.panelSkeleton {
+  height: 14rem;
+  border-radius: var(--radius-lg);
+}
+
+@media (min-width: 640px) {
+  .stepper {
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: 0;
+  }
+  .stepper li {
+    padding: 1.5rem 0.75rem 0 0;
+  }
+  .stepper li::before {
+    top: 0;
+  }
+  .stepper li:not(:last-child)::after {
+    top: calc(0.375rem - 1px);
+    right: 0.25rem;
+    bottom: auto;
+    left: 1rem;
+    width: auto;
+    height: 2px;
+  }
+}
+
+@media (min-width: 768px) {
+  .page {
+    gap: 1.5rem;
+    padding: 2rem 1.5rem 4rem;
+  }
+  .wallet,
+  .detail {
+    padding: 1.5rem 1.75rem;
+  }
+  .table th,
+  .table td {
+    padding: 0.55rem 0.75rem;
+    font-size: 0.875rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .layout {
+    grid-template-columns: 20rem minmax(0, 1fr);
+  }
+}

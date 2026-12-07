@@ -537,9 +537,17 @@ a {
   }
 }
 
-@media (max-width: 639px) {
-  .user-name,
+/* Below 768 px the logo is the way home and the account menu names the role, so the Overview link and the role badge
+   make room: with Options (P5) a trader's bar was 448 px wide on a 375 px phone, and the account button sat off screen */
+@media (max-width: 767px) {
+  .topbar-link[href="/"],
   .user-button .badge {
+    display: none;
+  }
+}
+
+@media (max-width: 639px) {
+  .user-name {
     display: none;
   }
   .user-button {

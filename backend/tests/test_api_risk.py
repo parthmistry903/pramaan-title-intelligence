@@ -3,13 +3,12 @@ scores and poll the job, and everyone can read the model card (FR-6, NFR-1, NFR-
 
 import time
 
-import pytest
 from sqlalchemy import func, select
 
 from app.data.seed import DEMO_PASSWORD
 from app.db import SessionLocal, redis_client
 from app.models import Parcel, RiskScore
-from app.worker import PARCEL_CACHE, celery_app, score_parcels
+from app.worker import PARCEL_CACHE, score_parcels
 
 
 def sign_in(client, role: str = "analyst"):
@@ -20,14 +19,6 @@ def sign_in(client, role: str = "analyst"):
 def first_parcel() -> int:
     with SessionLocal() as db:
         return db.scalar(select(Parcel.id).where(Parcel.risk_tier != "UNCLEAR").order_by(Parcel.id).limit(1))
-
-
-@pytest.fixture
-def eager():
-    """Run queued tasks at once, inside the test (conftest keeps their results for /jobs)."""
-    celery_app.conf.task_always_eager = True
-    yield
-    celery_app.conf.task_always_eager = False
 
 
 def test_a_parcel_carries_its_latest_score(client):
