@@ -79,7 +79,7 @@ function Options() {
         </p>
       </header>
 
-      <section className={`panel ${styles.wallet} rise`} aria-labelledby="wallet-title">
+      <section className={`panel hero ${styles.wallet} rise`} aria-labelledby="wallet-title">
         <h2 id="wallet-title">Wallet balance</h2>
         <p className={styles.figure}>{rupees(wallet.data.balance_inr)}</p>
         <p className="muted">

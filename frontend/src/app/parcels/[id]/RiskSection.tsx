@@ -32,7 +32,7 @@ export function RiskSection({ parcel, gaps, flags, role, onScored }: Props) {
   }
 
   return (
-    <section id="risk" className={`panel ${styles.section} rise`} aria-labelledby="risk-title" aria-busy={busy}>
+    <section id="risk" className={`panel hero ${styles.section} rise`} aria-labelledby="risk-title" aria-busy={busy}>
       <div className={styles.sectionHead}>
         <div>
           <h2 id="risk-title">Dispute risk</h2>

@@ -56,7 +56,7 @@ export default function OverviewPage() {
           <span className="mono muted">{user.email}</span>
         </p>
       </header>
-      <section className={`panel ${styles.role} rise`} style={{ "--i": 1 } as CSSProperties}>
+      <section className={`panel hero ${styles.role} rise`} style={{ "--i": 1 } as CSSProperties}>
         <span className={styles.roleIcon}>
           <Icon name={role.icon} size={22} />
         </span>

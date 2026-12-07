@@ -1,15 +1,13 @@
 // Root layout and app shell: fonts, theme, the top bar and the disclaimer footer on every screen (§12, §17).
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { Atkinson_Hyperlegible_Mono, Atkinson_Hyperlegible_Next } from "next/font/google";
+import { Mona_Sans } from "next/font/google";
 import { cookies } from "next/headers";
 import { Nav } from "@/components/Nav";
 import "./globals.css";
 
-// Self-hosted by next/font at build time, so the browser never calls Google. Next.js has no fallback-metric
-// data for these new fonts, hence adjustFontFallback: false (the system-ui fallback is in globals.css).
-const sans = Atkinson_Hyperlegible_Next({ subsets: ["latin"], variable: "--font-atkinson", adjustFontFallback: false });
-const mono = Atkinson_Hyperlegible_Mono({ subsets: ["latin"], variable: "--font-atkinson-mono", adjustFontFallback: false });
+// Self-hosted by next/font at build time, so the browser never calls Google (and the CSP needs no font host)
+const sans = Mona_Sans({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-mona" });
 
 export const metadata: Metadata = {
   title: { default: "Pramaan", template: "%s · Pramaan" },
@@ -43,7 +41,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const theme = (await cookies()).get("theme")?.value === "light" ? "light" : "dark";
 
   return (
-    <html lang="en" data-theme={theme} className={`${sans.variable} ${mono.variable}`}>
+    <html lang="en" data-theme={theme} className={sans.variable}>
       <body>
         <Nav />
         {children}

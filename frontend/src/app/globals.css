@@ -1,85 +1,83 @@
 /* Pramaan's design system: colour, type, depth and motion tokens, the page background, shared pieces and the
    app shell (ARCHITECTURE §12). Page-specific layout lives next to each page in a *.module.css file. */
 
-/* ---------- Tokens. Dark "Obsidian" is the default; [data-theme="light"] is its matching light theme ---------- */
+/* ---------- Tokens. Dark is the default; [data-theme="light"] is its matching light theme. Every colour comes from the
+   logo: ink #171410, cream #EFECE4, vermilion #D33822 and blush #F2C8C0 ---------- */
 :root {
   color-scheme: dark;
 
-  /* Surfaces: warm near-black glass, lit by the logo's gold and teal */
-  --bg: #0b0b09;
-  --glow-1: rgb(201 150 58 / 0.17); /* logo gold, top left */
-  --glow-2: rgb(15 118 110 / 0.26); /* logo teal, right */
-  --contour: rgb(201 150 58 / 0.24); /* the topographic lines behind the first screen */
-  --surface: rgb(24 23 18 / 0.7);
-  --surface-raised: #1f1e18;
-  --border: rgb(255 240 210 / 0.08);
-  --border-strong: rgb(255 240 210 / 0.16);
-  --edge-light: rgb(255 240 210 / 0.07); /* the lit top edge of a glass panel */
-  --shadow: 0 24px 48px -24px rgb(0 0 0 / 0.8), 0 2px 8px rgb(0 0 0 / 0.4);
-  --shadow-lifted: 0 28px 56px -22px rgb(0 0 0 / 0.9), 0 4px 14px rgb(0 0 0 / 0.45);
+  /* Surfaces: warm ink, opaque cards on a near-black canvas */
+  --bg: #0e0c0a;
+  --glow: rgb(211 56 34 / 0.12); /* one still ember light, top right */
+  --surface: #171411;
+  --surface-raised: #1f1b17;
+  --border: rgb(239 236 228 / 0.07);
+  --border-strong: rgb(239 236 228 / 0.14);
+  --edge-light: rgb(255 255 255 / 0.04); /* the lit top edge of a card */
+  --shadow: 0 24px 48px -24px rgb(0 0 0 / 0.9);
+  --shadow-lifted: 0 28px 56px -22px rgb(0 0 0 / 0.95), 0 4px 14px rgb(0 0 0 / 0.4);
 
-  --text: #f2eee6;
-  --text-muted: #aaa494;
+  --text: #efece4;
+  --text-muted: #a59d91;
 
-  /* The accent is the logo's gold. It marks actions, focus and the brand only, never risk or data,
-     because it sits close to the MEDIUM amber. */
-  --accent: #c9963a; /* fills, with --on-accent text */
-  --accent-strong: #ddb05a; /* hover fill */
-  --accent-ink: #d9ac5c; /* gold as icons, underlines and focus rings */
-  --accent-soft: rgb(201 150 58 / 0.14);
-  --on-accent: #161610;
-  --danger: #ff8f70;
+  /* The accent is the logo's vermilion. It marks actions, the current page, focus and the brand only, never risk
+     or data: HIGH is raspberry, a different hue, and every tier carries its name. */
+  --accent: #d33822; /* fills, with --on-accent text (4.8:1) */
+  --accent-strong: #e5452d; /* hover fill */
+  --accent-ink: #f0553a; /* vermilion as icons, links and focus rings */
+  --accent-soft: rgb(211 56 34 / 0.16);
+  --on-accent: #fff;
+  --blush: #f2c8c0;
+  --danger: #f7618a;
 
-  /* Risk tiers: colour-blind-safe hues (Okabe-Ito), always shown next to a text label */
-  --risk-low: #3cc291;
-  --risk-medium: #f2aa2c;
-  --risk-high: #ff7d4d;
-  --risk-unclear: #aaa494;
-  --zone: #56b4e9; /* restricted zones on the map: Okabe-Ito sky blue, apart from every risk hue */
+  /* Risk tiers, always shown next to a text label */
+  --risk-low: #3dd68c;
+  --risk-medium: #f2b33d;
+  --risk-high: #f7618a;
+  --risk-unclear: #a59d91;
+  --zone: #56b4e9; /* restricted zones on the map: sky blue, apart from every risk hue */
 
-  /* Type: Atkinson Hyperlegible Next at weights 400-600 only; Mono for IDs, hashes and figures */
-  --font-sans: var(--font-atkinson), system-ui, sans-serif;
-  --font-mono: var(--font-atkinson-mono), ui-monospace, monospace;
+  /* Type: Mona Sans at weights 400-600 only, with tabular figures for money, IDs and hashes */
+  --font-sans: var(--font-mona), system-ui, sans-serif;
+  --font-mono: var(--font-sans);
 
-  /* Shape and motion */
-  --radius-sm: 8px;
-  --radius: 12px;
-  --radius-lg: 18px;
+  /* Shape and motion: cards 24, controls 14, buttons and pills round */
+  --radius-sm: 10px;
+  --radius: 14px;
+  --radius-lg: 24px;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --fast: 150ms;
-  --medium: 280ms;
-  --topbar-height: 60px;
+  --medium: 420ms;
+  --topbar-height: 64px;
+  --rail: 84px;
 }
 
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: #f4f1e9;
-  --glow-1: rgb(201 150 58 / 0.24);
-  --glow-2: rgb(15 118 110 / 0.13);
-  --contour: rgb(15 118 110 / 0.2);
-  --surface: rgb(255 253 247 / 0.74);
-  --surface-raised: #ece7db;
-  --border: rgb(40 34 18 / 0.1);
-  --border-strong: rgb(40 34 18 / 0.2);
-  --edge-light: rgb(255 255 255 / 0.85);
-  --shadow: 0 24px 48px -28px rgb(48 38 16 / 0.3), 0 2px 8px rgb(48 38 16 / 0.06);
-  --shadow-lifted: 0 28px 56px -24px rgb(48 38 16 / 0.36), 0 4px 14px rgb(48 38 16 / 0.08);
+  --bg: #f3f1ec;
+  --glow: rgb(211 56 34 / 0.07);
+  --surface: #fff;
+  --surface-raised: #f6f4f0;
+  --border: rgb(23 20 16 / 0.08);
+  --border-strong: rgb(23 20 16 / 0.15);
+  --edge-light: rgb(255 255 255 / 0.9);
+  --shadow: 0 1px 2px rgb(23 20 16 / 0.05), 0 16px 36px -22px rgb(23 20 16 / 0.22);
+  --shadow-lifted: 0 1px 2px rgb(23 20 16 / 0.06), 0 24px 48px -20px rgb(23 20 16 / 0.28);
 
-  --text: #161610;
-  --text-muted: #5d584b;
-  --accent: #c9963a;
-  --accent-strong: #b8862e;
-  --accent-ink: #8a6420;
-  --accent-soft: rgb(201 150 58 / 0.16);
-  --on-accent: #161610;
-  --danger: #a8380a;
+  --text: #171410;
+  --text-muted: #6a645a;
+  --accent: #d33822;
+  --accent-strong: #bc2f1b;
+  --accent-ink: #b8301c; /* darker, so links stay >= 4.5:1 on the canvas */
+  --accent-soft: rgb(211 56 34 / 0.1);
+  --danger: #c2255c;
 
   /* Darker than the dark theme's, so chip labels stay >= 4.5:1 on their tint */
-  --risk-low: #066b4c;
-  --risk-medium: #875500;
-  --risk-high: #a8380a;
-  --risk-unclear: #5d584b;
-  --zone: #0072b2; /* Okabe-Ito blue: the sky blue is too faint on parchment */
+  --risk-low: #086a43;
+  --risk-medium: #7f4d00;
+  --risk-high: #c2255c;
+  --risk-unclear: #6a645a;
+  --zone: #0072b2;
 }
 
 /* ---------- Base and the page background ---------- */
@@ -89,14 +87,12 @@
   box-sizing: border-box;
 }
 
-/* Fine grain over the whole page gives the surfaces texture without a visible pattern */
 html {
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.06'/%3E%3C/svg%3E")
-    var(--bg);
+  background: var(--bg);
+  transition: background-color var(--medium) var(--ease-out);
 }
 
 body {
-  position: relative; /* anchors the contour layer below to the top of the page */
   margin: 0;
   min-height: 100dvh;
   display: flex;
@@ -108,37 +104,14 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Background layer 1: soft light from the logo's gold and teal, drifting slowly. It is fixed to the window, so
-   content scrolls over a still light (depth), and fixed layers never widen the page. */
+/* The only background: one still ember light behind the top of the page, fixed so content scrolls over it */
 body::before {
   content: "";
   position: fixed;
-  inset: -5%;
+  inset: 0;
   z-index: -1;
   pointer-events: none;
-  background:
-    radial-gradient(46rem 36rem at 14% 10%, var(--glow-1), transparent 70%),
-    radial-gradient(40rem 34rem at 94% 58%, var(--glow-2), transparent 70%);
-  animation: drift 36s ease-in-out infinite alternate;
-}
-
-@keyframes drift {
-  to {
-    transform: translate3d(3%, 2%, 0);
-  }
-}
-
-/* Background layer 2: topographic contour lines, the terrain every parcel sits on (public/contours.svg is the mask) */
-body::after {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto;
-  height: min(100svh, 1000px);
-  z-index: -1;
-  pointer-events: none;
-  background: var(--contour);
-  -webkit-mask: url("/contours.svg") center / cover no-repeat;
-  mask: url("/contours.svg") center / cover no-repeat;
+  background: radial-gradient(900px 520px at 85% -15%, var(--glow), transparent 70%);
 }
 
 h1,
@@ -153,7 +126,7 @@ h2,
 h3 {
   font-weight: 600;
   line-height: 1.2;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.02em;
   text-wrap: balance;
 }
 
@@ -181,10 +154,35 @@ a {
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   box-shadow: inset 0 1px 0 var(--edge-light), var(--shadow);
-  /* Prefixed first: the CSS build keeps only the last of the two, and Chromium reads only the standard one */
-  -webkit-backdrop-filter: blur(20px) saturate(150%);
-  backdrop-filter: blur(20px) saturate(150%);
+  transition:
+    background-color var(--medium) var(--ease-out),
+    border-color var(--medium) var(--ease-out);
 }
+
+/* The hero: one ink card per screen with an ember glow, the same in both themes. It resets the colour tokens to the
+   dark theme's, so everything inside it (chips, tiers, muted text) stays legible on ink. */
+.hero {
+  color-scheme: dark;
+  --edge-light: rgb(255 255 255 / 0.06);
+  --surface-raised: rgb(255 255 255 / 0.07);
+  --border: rgb(239 236 228 / 0.1);
+  --border-strong: rgb(239 236 228 / 0.2);
+  --text: #f7f4ee;
+  --text-muted: rgb(239 236 228 / 0.7);
+  --accent-ink: #f0553a;
+  --accent-soft: rgb(211 56 34 / 0.2);
+  --danger: #f7618a;
+  --risk-low: #3dd68c;
+  --risk-medium: #f2b33d;
+  --risk-high: #f7618a;
+  --risk-unclear: #b8b0a3;
+  color: var(--text);
+  background:
+    radial-gradient(65% 85% at 100% 0%, rgb(211 56 34 / 0.5), transparent 62%),
+    radial-gradient(55% 70% at 0% 100%, rgb(242 200 192 / 0.09), transparent 70%),
+    #1b1714;
+}
+
 
 .btn {
   display: inline-flex;
@@ -193,8 +191,8 @@ a {
   gap: 0.5rem;
   min-height: 2.75rem;
   padding: 0 1.1rem;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  border-radius: 999px;
   background: var(--surface-raised);
   color: var(--text);
   font: inherit;
@@ -207,7 +205,7 @@ a {
 }
 
 .btn:active:not(:disabled) {
-  transform: scale(0.98);
+  transform: scale(0.97);
 }
 
 .btn:disabled {
@@ -219,10 +217,9 @@ a {
   border-color: transparent;
   background: var(--accent);
   color: var(--on-accent);
-  font-weight: 600;
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.3),
-    0 10px 26px -12px var(--accent);
+    inset 0 1px 0 rgb(255 255 255 / 0.18),
+    0 10px 24px -12px var(--accent);
 }
 
 .icon-btn {
@@ -231,8 +228,8 @@ a {
   width: 2.5rem;
   height: 2.5rem;
   border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: transparent;
+  border-radius: 50%;
+  background: var(--surface);
   color: var(--text-muted);
   cursor: pointer;
   transition:
@@ -242,7 +239,7 @@ a {
 
 @media (hover: hover) {
   .btn:hover:not(:disabled) {
-    border-color: var(--accent-ink);
+    border-color: var(--border-strong);
   }
   .btn-primary:hover:not(:disabled) {
     background: var(--accent-strong);
@@ -268,7 +265,7 @@ a {
   width: 100%;
   height: 2.75rem;
   padding: 0 0.9rem;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface-raised);
   color: var(--text);
@@ -306,8 +303,6 @@ a {
   color: var(--text-muted);
   font-size: 0.75rem;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   white-space: nowrap;
 }
 
@@ -316,12 +311,11 @@ a {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  padding: 0.15rem 0.55rem;
+  padding: 0.2rem 0.65rem;
   border: 1px solid transparent;
   border-radius: 999px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
+  font-size: 0.8125rem;
+  font-weight: 500;
   white-space: nowrap;
 }
 
@@ -392,7 +386,7 @@ a {
 @keyframes rise {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(10px);
   }
 }
 
@@ -407,20 +401,24 @@ a {
   }
 }
 
-/* ---------- App shell: top bar ---------- */
+/* ---------- App shell: the rail (from 1024 px) and the top bar ---------- */
+.rail {
+  display: none;
+}
+
 .topbar {
   position: sticky;
   top: 0;
   z-index: 10;
   display: flex;
   align-items: center;
-  gap: 1.5rem;
+  gap: 1rem;
   height: var(--topbar-height);
   padding: 0 1rem;
   border-bottom: 1px solid var(--border);
-  background: color-mix(in oklab, var(--bg) 72%, transparent);
-  -webkit-backdrop-filter: blur(18px) saturate(150%);
-  backdrop-filter: blur(18px) saturate(150%);
+  background: color-mix(in oklab, var(--bg) 80%, transparent);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
 }
 
 .brand {
@@ -429,41 +427,99 @@ a {
   gap: 0.6rem;
   font-size: 1.0625rem;
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
   text-decoration: none;
 }
 
-.topbar-links {
+.nav-link {
   display: flex;
-  gap: 0.25rem;
-}
-
-.topbar-link {
-  position: relative;
-  padding: 0.45rem 0.7rem;
-  border-radius: var(--radius-sm);
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--radius);
   color: var(--text-muted);
   font-weight: 500;
   text-decoration: none;
-  transition: color var(--fast) var(--ease-out);
+  transition:
+    color var(--fast) var(--ease-out),
+    background-color var(--fast) var(--ease-out);
 }
 
-.topbar-link[aria-current="page"] {
-  color: var(--text);
-}
-
-.topbar-link[aria-current="page"]::after {
-  content: "";
-  position: absolute;
-  inset: auto 0.7rem calc(-1 * (var(--topbar-height) - 2.3rem) / 2) 0.7rem;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--accent-ink);
+.nav-link[aria-current="page"] {
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 @media (hover: hover) {
-  .topbar-link:hover {
+  .nav-link:not([aria-current]):hover {
     color: var(--text);
+    background: var(--surface-raised);
+  }
+}
+
+@media (min-width: 1024px) {
+  body:has(.rail) {
+    padding-left: var(--rail);
+  }
+  .rail {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 11;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1.75rem;
+    width: var(--rail);
+    padding: 1.25rem 0;
+    border-right: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .rail-brand {
+    display: flex;
+    border-radius: 12px;
+  }
+  .rail-links {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  /* Round icon buttons; the name shows as a tooltip on hover and focus, and is always the link's accessible name */
+  .rail .nav-link {
+    position: relative;
+    justify-content: center;
+    width: 3rem;
+    height: 3rem;
+    padding: 0;
+    border-radius: 50%;
+  }
+  .rail .nav-label {
+    position: absolute;
+    left: calc(100% + 0.75rem);
+    padding: 0.3rem 0.65rem;
+    border-radius: var(--radius-sm);
+    background: var(--text);
+    color: var(--bg);
+    font-size: 0.8125rem;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transform: translateX(-4px);
+    transition:
+      opacity var(--fast) var(--ease-out),
+      transform var(--fast) var(--ease-out);
+  }
+  .rail .nav-link:hover .nav-label,
+  .rail .nav-link:focus-visible .nav-label {
+    opacity: 1;
+    transform: none;
+  }
+  /* The rail carries the logo, so the bar keeps only its actions */
+  .topbar .brand {
+    display: none;
+  }
+  .topbar {
+    border-bottom-color: transparent;
+    padding: 0 2rem;
   }
 }
 
@@ -479,7 +535,7 @@ a {
   align-items: center;
   gap: 0.6rem;
   height: 2.5rem;
-  padding: 0 0.6rem 0 0.3rem;
+  padding: 0 0.75rem 0 0.3rem;
   border: 1px solid var(--border);
   border-radius: 999px;
   background: var(--surface);
@@ -495,8 +551,8 @@ a {
   width: 1.9rem;
   height: 1.9rem;
   border-radius: 50%;
-  background: var(--accent-soft);
-  color: var(--accent-ink);
+  background: var(--blush);
+  color: #171410;
   font-size: 0.75rem;
   font-weight: 600;
 }
@@ -515,6 +571,7 @@ a {
   margin: 0;
   padding: 1rem;
   color: var(--text);
+  box-shadow: var(--shadow-lifted);
 }
 
 .user-menu[popover]:popover-open {
@@ -529,17 +586,14 @@ a {
 }
 
 /* The links' menu (below 1024 px): the same popover, its links one per row */
-.menu-button {
-  display: none;
-}
-
 .nav-menu {
   position: fixed;
   inset: calc(var(--topbar-height) + 6px) 1rem auto auto;
-  width: min(14rem, calc(100vw - 2rem));
+  width: min(15rem, calc(100vw - 2rem));
   margin: 0;
   padding: 0.5rem;
   color: var(--text);
+  box-shadow: var(--shadow-lifted);
 }
 
 .nav-menu[popover]:popover-open {
@@ -548,31 +602,13 @@ a {
   animation: rise var(--fast) var(--ease-out);
 }
 
-.nav-menu .topbar-link {
-  padding: 0.6rem 0.75rem;
-}
-
-.nav-menu .topbar-link[aria-current="page"] {
-  background: var(--accent-soft); /* the active tab, in the accent as in the bar */
-}
-
-.nav-menu .topbar-link[aria-current="page"]::after {
-  display: none;
-}
-
-/* An admin's six links, the logo and the account button need 915 px (measured with the demo admin; a longer name needs
-   more), so below 1024 px every role's links move into the menu. That also replaced P5's rules that hid the Overview
-   link below 768 px and the wordmark below 480 px. */
-@media (max-width: 1023px) {
-  .topbar-links {
+@media (min-width: 1024px) {
+  .menu-button {
     display: none;
   }
-  .menu-button {
-    display: inline-grid;
-  }
 }
 
-/* Phones: the account menu names the role, so the badge makes room (a developer's bar was 9 px too wide at 375 px) */
+/* Phones: the account menu names the role, so the badge makes room */
 @media (max-width: 479px) {
   .user-button .badge {
     display: none;
@@ -597,13 +633,19 @@ a {
   }
 }
 
-@media (min-width: 768px) {
+@media (min-width: 768px) and (max-width: 1023px) {
   .topbar {
     padding: 0 1.5rem;
   }
   .user-menu,
   .nav-menu {
     right: 1.5rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .user-menu {
+    right: 2rem;
   }
 }
 
@@ -674,23 +716,24 @@ a {
     --border-strong: #a9a397;
     --text: #000;
     --text-muted: #4a463c;
-    --risk-low: #066b4c;
-    --risk-medium: #875500;
-    --risk-high: #a8380a;
-    --risk-unclear: #5d584b;
+    --risk-low: #086a43;
+    --risk-medium: #7f4d00;
+    --risk-high: #c2255c;
+    --risk-unclear: #6a645a;
   }
   html {
     background: #fff;
   }
   body::before,
-  body::after,
+  .rail,
   .topbar {
     display: none;
   }
+  body:has(.rail) {
+    padding-left: 0;
+  }
   .panel {
     box-shadow: none;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
   }
   .disclaimer {
     background: none;

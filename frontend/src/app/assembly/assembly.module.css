@@ -36,8 +36,6 @@
   color: var(--text-muted);
   font-size: 0.8125rem;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 /* The section's one headline: the verdict, or the site's price */

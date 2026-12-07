@@ -104,7 +104,7 @@ function Site() {
 function Verdict({ site }: { site: Assembly }) {
   const holdouts = site.parcels.filter((parcel) => parcel.holdout.length > 0).length;
   return (
-    <section className={`panel ${styles.verdict} rise`} aria-labelledby="verdict-title">
+    <section className={`panel hero ${styles.verdict} rise`} aria-labelledby="verdict-title">
       <div className={styles.verdictText}>
         <p className={styles.kicker}>{count(site.parcels.length, "parcel", "parcels")}</p>
         <h2 id="verdict-title" className={styles.figure}>

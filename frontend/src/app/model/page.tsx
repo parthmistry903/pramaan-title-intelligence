@@ -72,6 +72,7 @@ export default function ModelPage() {
 
       <dl className={`${styles.tiles} rise`} style={{ "--i": 1 } as CSSProperties}>
         <Tile
+          hero
           label="PR-AUC"
           value={decimal(m.xgboost.pr_auc)}
           note={baselines("pr_auc", decimal)}
@@ -208,9 +209,10 @@ export default function ModelPage() {
   );
 }
 
-function Tile({ label, value, note }: { label: string; value: string; note: string }) {
+// The first tile is the screen's hero card (ARCHITECTURE §12)
+function Tile({ label, value, note, hero }: { label: string; value: string; note: string; hero?: boolean }) {
   return (
-    <div className={`panel ${styles.tile}`}>
+    <div className={`panel ${hero ? "hero" : ""} ${styles.tile}`}>
       <dt>{label}</dt>
       <dd>
         <span className={styles.value}>{value}</span>

@@ -62,6 +62,7 @@ export default function AdminPage() {
 
       <dl className={`${styles.tiles} rise`}>
         <Tile
+          hero
           label="API response time"
           value={s.latency.p95_ms === null ? "—" : `${WHOLE.format(s.latency.p95_ms)} ms`}
           note={
@@ -163,9 +164,10 @@ export default function AdminPage() {
   );
 }
 
-function Tile({ label, value, note }: { label: string; value: string; note: string }) {
+// The first tile is the screen's hero card (ARCHITECTURE §12)
+function Tile({ label, value, note, hero }: { label: string; value: string; note: string; hero?: boolean }) {
   return (
-    <div className={`panel ${styles.tile}`}>
+    <div className={`panel ${hero ? "hero" : ""} ${styles.tile}`}>
       <dt>{label}</dt>
       <dd>
         <span className={styles.value}>{value}</span>

@@ -113,7 +113,7 @@ export default function LoginPage() {
           </p>
         </section>
 
-        <figure className={`panel ${styles.specimen} rise`} style={{ "--i": 2 } as CSSProperties}>
+        <figure className={`panel hero ${styles.specimen} rise`} style={{ "--i": 2 } as CSSProperties}>
           <figcaption className={styles.specimenHead}>
             <span>How a title chain reads</span>
             <span className="muted">Illustrative</span>

@@ -1,21 +1,11 @@
-<svg width="128" height="128" viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <!-- Outer ring -->
-  <rect x="2" y="2" width="124" height="124" rx="28"
-    stroke="#0F766E" stroke-width="3"/>
-  <!-- Dark background matching site -->
-  <rect x="12" y="12" width="104" height="104" rx="22" fill="#C9963A"/>
-  <!-- Subtle gold inner border -->
-  <rect x="12.5" y="12.5" width="103" height="103" rx="21.5"
-    stroke="#C9963A" stroke-width="1" stroke-opacity="0.18"/>
-  <path
-    fill-rule="evenodd"
-    fill="#161610"
-    d="M 38,100 L 38,28 L 72,28
-       A 20,20 0 0,1 72,68
-       L 50,68 L 50,100
-       L 44,106 Z
-       M 50,38 L 72,38
-       A 10,10 0 0,1 72,58
-       L 50,58 Z"
-  />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Pramaan's mark: three stacked parcels, the top one verified. A vermilion tile, so it reads on light and dark
+       tabs alike; Next.js serves it as the favicon and Logo.tsx shows it in the app (ARCHITECTURE §12). -->
+  <rect width="64" height="64" rx="16" fill="#D33822"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="4.5">
+    <path d="M13 42.5 32 52l19-9.5" stroke="#171410"/>
+    <path d="M13 33.5 32 43l19-9.5" stroke="#F2C8C0"/>
+  </g>
+  <path d="M32 12 51 21.5 32 31 13 21.5Z" fill="#EFECE4" stroke="#EFECE4" stroke-width="3" stroke-linejoin="round"/>
+  <path d="m25 21.5 5 2.6 9-4.8" fill="none" stroke="#D33822" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>
