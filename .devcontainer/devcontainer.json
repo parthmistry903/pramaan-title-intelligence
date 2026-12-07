@@ -9,6 +9,7 @@
   },
   // Four cores build the images and train the model in a few minutes; two would take about twice as long
   "hostRequirements": { "cpus": 4, "memory": "8gb" },
+  "postCreateCommand": "sudo apt-get update && sudo apt-get install -y make", // the base image has no make
   "postStartCommand": "make up",
   "forwardPorts": [3000],
   "portsAttributes": { "3000": { "label": "Pramaan", "onAutoForward": "openBrowser" } }

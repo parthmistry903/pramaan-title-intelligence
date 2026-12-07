@@ -1,43 +1,80 @@
+<div align="center">
+
+<img src="frontend/src/app/icon.svg" width="72" alt="">
+
 # Pramaan
 
-**Evidence-linked land title-risk intelligence → risk-priced acquisition structuring.**
+**Title-risk intelligence for Indian land records.**
 
-Pramaan ("proof") reads every record of a land parcel: the revenue record (RoR / 7/12), the deed chain from the
-Sub-Registrar, bank charges in the EC and CERSAI, and the parcel's map polygon. Then it answers three questions:
+Rules rebuild a parcel's 30-year chain of ownership. A calibrated XGBoost model gives the chance of a dispute and the
+five facts behind it. An options engine prices the bayana from that risk, and a double-entry escrow ledger settles the
+deal.
 
-1. **Is the title chain clean?** Deterministic rules rebuild who owned the parcel and when, and flag broken links,
-   rapid flips, left-out heirs, unreleased loans and record gaps, each tied to the record that proves it.
-2. **How risky is the parcel?** A calibrated XGBoost model turns those facts into a dispute probability with its five
-   biggest reasons. When the evidence is too thin it refuses to guess: **UNCLEAR — ESCALATE**.
-3. **What is a fair price to lock it?** The bayana (earnest money) of an Agreement to Sell is priced as a call option
-   whose value falls as risk rises, and a double-entry escrow ledger runs the deal to completion.
+[![CI](https://github.com/parthmistry903/pramaan-title-intelligence/actions/workflows/ci.yml/badge.svg)](https://github.com/parthmistry903/pramaan-title-intelligence/actions/workflows/ci.yml)
+[![Live demo](https://img.shields.io/badge/live%20demo-pramaan.parthmistry.me-D33822)](https://pramaan.parthmistry.me)
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/parthmistry903/pramaan-title-intelligence?quickstart=1)
 
-All data is synthetic, all money is virtual and nothing here is legal advice (see the disclaimers below).
+**[Open the live demo](https://pramaan.parthmistry.me)** · **[Watch it run](https://pramaan.parthmistry.me/under-the-hood/#video)** ·
+**[Run it yourself](#run-it)** · **[Architecture](#architecture)** · **[Results](#results)**
 
-![Parcel dossier: dispute risk with its TreeSHAP reasons](docs/dossier.png)
+</div>
 
-<table><tr>
-<td><img src="docs/overview.png" alt="Overview with the five-step guided demo"></td>
-<td><img src="docs/map.png" alt="Map of expected disputes across Maharashtra"></td>
-</tr></table>
+<a href="https://pramaan.parthmistry.me"><img src="docs/hero.png" alt="A parcel's dossier in Pramaan: a calibrated dispute risk with the five facts that moved it most"></a>
 
-Run it locally in one command (below), sign in with a one-click demo role, and the Overview's guided demo walks you
-through one parcel in five steps.
+## The problem
 
-## What is inside
+In India a land deal starts with the bayana, earnest money that locks an Agreement to Sell, often before anyone reads
+30 years of records. Those records disagree more often than buyers expect: the revenue record (7/12) lags the deeds,
+loans filed with CERSAI never reach the Encumbrance Certificate, and heirs drop out of partitions. A manual Title
+Search Report costs ₹4,000 to ₹40,000+ and takes one to four weeks.
 
-| | |
-| --- | --- |
-| Title-chain engine | 7 chain rules and 5 record-gap rules as pure functions, each flag with its value and evidence IDs |
-| Risk model | XGBoost + Platt scaling + a label-noise correction, TreeSHAP reasons, abstention on thin evidence, a model card |
-| Options | CRR binomial lattice (1,000 steps) and antithetic, moment-matched Monte Carlo (200,000 paths), a basket option for land assembly |
-| Escrow | ISSUED → ESCROW_LOCKED → CURE_PENDING → EXERCISED / REFUNDED / EXPIRED as idempotent, double-entry, row-locked transactions |
-| Map | 10,000 parcels on MapLibre GL + PostGIS: risk colours, an expected-disputes heatmap, restricted zones, search, multi-select |
-| What-if | Tick a cure ("discharge the CERSAI lien") and see the new risk and bayana in tens of milliseconds |
-| Assembly | Are the selected parcels one contiguous site, which ones can hold it up, and what an option on the site is worth |
-| Evidence report | A printable dossier and canonical JSON whose SHA-256 regenerates identically for the same records |
-| Roles | Analyst, Developer, Buyer and Admin, each seeing only its screens; every restricted endpoint answers 403 to the others |
-| Admin | p50/p95 latency, queue depth, dead letters, score drift (PSI) and retraining |
+## What Pramaan answers
+
+| Question | How Pramaan answers it | Code |
+| --- | --- | --- |
+| Is the title chain clean? | 7 chain rules and 5 record-gap rules, deterministic, each flag tied to the registration number or charge ID that proves it | `engines/chain.py` `engines/gaps.py` |
+| How likely is a dispute? | XGBoost with Platt scaling and a label-noise correction, the five biggest TreeSHAP reasons, and **UNCLEAR, escalate** when the evidence is thin | `engines/risk.py` `ml/train.py` |
+| What should the bayana cost? | A call option on the risk-adjusted value: a 1,000-step CRR lattice, checked by 200,000-path Monte Carlo | `engines/pricing.py` |
+| Can the money move twice? | No: every escrow move is one idempotent, double-entry transaction under row locks | `engines/escrow.py` `routes/options.py` |
+| What if the seller cures it? | Tick a document the seller could obtain and read the new risk and bayana in about 57 ms | `engines/whatif.py` |
+| Do these plots make one site? | PostGIS contiguity, the parcels that could hold the deal up, and a basket option on the whole site | `engines/assembly.py` |
+
+Four roles see the product their own way: an **analyst** audits the evidence and the model, a **buyer** reads a
+plain-language verdict and runs a bayana sandbox, a **developer** assembles sites, an **admin** watches latency, queues,
+failed jobs and drift.
+
+## See it
+
+<table>
+<tr>
+<td width="50%"><img src="docs/map.png" alt="Map of 10,000 parcels coloured by dispute risk, with a parcel's summary open"><br><b>Map.</b> 10,000 parcels on PostGIS and MapLibre, coloured by risk; zoomed out, a heatmap of expected disputes.</td>
+<td width="50%"><img src="docs/chain.png" alt="A parcel's title chain drawn deed by deed, with the flagged deed marked"><br><b>Title chain.</b> Every deed oldest first, the owners between them, each finding linked to its record.</td>
+</tr>
+<tr>
+<td><img src="docs/whatif-price.png" alt="What-if cures lowering the risk, and the bayana priced by lattice and Monte Carlo"><br><b>Cure and price.</b> Two documents take this parcel from 29% to 7%; a lattice and Monte Carlo price the bayana and check each other.</td>
+<td><img src="docs/ledger.png" alt="An option's lifecycle and its balanced ledger legs"><br><b>Escrow.</b> Pay the bayana, exercise, and read every balanced ledger leg.</td>
+</tr>
+</table>
+
+## Results
+
+Measured on the default world: SEED 42, 10,000 parcels, model `v1-8e40ce03`. The gold set is 400 parcels with clean
+labels that no training, calibration or design choice ever saw. `make reset` rebuilds the same world and the same model.
+
+| Area | Target | Result |
+| --- | --- | --- |
+| Title rules | catch every planted defect, flag no clean parcel | **100%** of 4,852 defects in 3,870 parcels; **0** flags on the 6,130 clean ones |
+| Risk ranking, PR-AUC | beat both baselines | **0.632** against 0.611 (logistic regression) and 0.417 (rule checklist) |
+| Recall at 90% precision | beat both baselines | **25.0%** against 21.1% and 3.9% |
+| Calibration, 15-bin ECE | 0.05 or less | **0.046** (0.094 before calibration) |
+| Abstention | fewer false "clear" calls | **20 → 15** at 93.8% coverage |
+| Option pricing | lattice and Monte Carlo within 2% | **every** option worth 0.1% of its parcel or more, over 9,413 parcels; worst gap 1.75% |
+| Map viewport p95, 100 users (k6) | 200 ms or less | **74–127 ms** on a quiet laptop, 192 ms under memory pressure; 0 failed requests |
+| Duplicate ledger writes | none under concurrency | **0**: 50 clients paying one bayana at once make one payment; 50 racing moves get 1 win and 49 × 409 |
+| What-if | under 1 s | **57 ms** median, 84 ms p95 |
+| Tests | all green in CI | **499** backend tests (engines 100% covered), **87** browser tests, axe WCAG 2.2 AA on every screen |
+
+<img src="docs/model.png" alt="The model card: PR-AUC, recall, calibration error and false clears on the gold set">
 
 ## Architecture
 
@@ -53,108 +90,131 @@ flowchart LR
     SEED["seed (runs once)<br/>generate · load · train · score"] --> DB
 ```
 
-- **Engines are pure functions** (`backend/app/engines/`): routes and tasks load a parcel's *bundle* of records, hand it
-  to an engine and save what comes back, so every rule is unit-tested without a database.
-- **Rules before ML:** fatal defects are caught by deterministic rules, never estimated; the model ranks what the rules
-  cannot decide.
-- **Slow work goes to Celery:** scoring, Monte Carlo pricing and retraining run on the worker; the browser polls
-  `/jobs/{id}`.
-- **One origin:** Next.js forwards `/api/v1/*` to the API, so the session is an httpOnly cookie and there is no CORS. In
-  production Caddy sits in front for HTTPS.
+Three rules hold the design together:
 
-**Stack:** Next.js 16, React 19, TypeScript 6 · FastAPI, SQLAlchemy 2, Pydantic · PostgreSQL 19 + PostGIS 3.7 · Redis 8
-· Celery 5 · pandas, scikit-learn, XGBoost · MapLibre GL JS + OpenFreeMap · Docker Compose · Caddy · Playwright, pytest,
-k6, axe · GitHub Actions.
+- **Engines are pure functions.** Routes load a parcel's bundle of records, hand it to an engine and save what comes
+  back, so every rule is tested in milliseconds without a database.
+- **Rules before ML.** Rules find fatal defects in the records themselves; the model weighs what the rules cannot decide.
+- **Slow work goes to Celery.** Scoring, Monte Carlo pricing and retraining run on the worker with retries and a
+  dead-letter list; the browser polls the job.
 
-## Run it locally
+### The live demo is a recording of this stack
 
-Needs Docker, plus Node 26 for the browser tests.
+The public link runs on Cloudflare Pages with no server, database or keys, and every number on it came from the
+backend above. `make snapshot` calls the real API in process and lets the real worker price every quote, then writes
+the answers to JSON. The static build looks them up. The escrow ledger runs in the visitor's tab on rules exported from
+`escrow.transition` itself, so no engine, model or price exists twice. Codespaces boots the full stack in one click.
+
+```mermaid
+flowchart LR
+    STACK["running stack<br/>api · worker · db · redis"] -->|"make snapshot"| FILES[("recorded answers<br/>JSON, in the repo")]
+    FILES -->|"npm run build:snapshot"| PAGES["Cloudflare Pages<br/>static site"]
+    PAGES --> V([Browser])
+```
+
+## Engineering highlights
+
+- **A model that knows when not to answer.** Training labels carry 8% noise, like court records matched imperfectly
+  to parcels. Platt scaling learns the noisy rate, and one closed-form correction, *p* = (*q* − 0.08) / 0.84, recovers
+  the real one. When two of six evidence checks are missing, the API returns UNCLEAR and the parcel goes to an advocate.
+- **Two pricing methods that must agree.** The textbook settings (200 lattice steps, 20,000 paths) agreed within 2% on
+  only 58% of parcels, because risk pushes most options out of the money. 1,000 steps and moment-matched Monte Carlo
+  bring every one within 2%, in about 2 ms each.
+- **A ledger that cannot pay twice.** Each move claims its Idempotency-Key, locks the option row, checks its version,
+  locks the holder's wallet and writes balanced legs in one transaction. A concurrency test found a deadlock under
+  `FOR UPDATE`; the fix is `FOR NO KEY UPDATE`, explained in `routes/options.py`.
+- **Reproducible to the byte.** The same SEED gives the same records, the same model version and an evidence report
+  with the same SHA-256, so anyone can check any number in this README.
+- **Fast where it counts.** PostgreSQL builds the map's GeoJSON in one query on a GiST index; the zoomed-out heatmap
+  loads once, so panning costs nothing.
+- **Secure by default.** A nonce Content-Security-Policy, an httpOnly session cookie, per-IP limits on sign-ins and
+  writes, bare 500s, and pip-audit plus npm audit in CI.
+
+## Run it
+
+**In the cloud, one click.** [Open in GitHub Codespaces](https://codespaces.new/parthmistry903/pramaan-title-intelligence?quickstart=1):
+it builds all six services in your account and opens the app (a few minutes the first time).
+
+**On your machine,** with Docker:
 
 ```bash
+git clone https://github.com/parthmistry903/pramaan-title-intelligence.git
+cd pramaan-title-intelligence
 make up
 ```
 
-This builds and starts all six services, generates 10,000 synthetic parcels, trains the model and scores every parcel
-(about a minute the first time). Open http://localhost:3000 and click a demo role (password `pramaan-demo`).
+`make up` builds the services, generates 10,000 parcels, trains the model and scores every parcel in about a minute.
+Open http://localhost:3000 and pick a role (demo password `pramaan-demo`); the Overview's guided demo walks one parcel
+in five steps.
 
 | Command | What it does |
 | --- | --- |
-| `make test` | pytest inside the api container; fails under 80% engine coverage |
-| `make lint` | ruff (check and format), ESLint and `tsc --noEmit` |
-| `make e2e` | the Playwright suite against the running stack: every role's guided demo, axe accessibility checks and more |
-| `make loadtest` | k6: the map's viewport API at 100 users, then 50 clients paying one bayana at the same instant |
-| `make reset` | wipe the database and boot again from the seed |
+| `make test` | 499 backend tests in the api container; fails under 80% engine coverage |
+| `make e2e` | 87 Playwright tests: every role's guided demo, axe accessibility on every screen |
+| `make loadtest` | k6: the map at 100 users, then 50 clients paying one bayana at the same instant |
+| `make lint` | ruff, ESLint and `tsc --noEmit` |
+| `make reset` | wipe the database and rebuild the same world from SEED |
+| `make snapshot` | record the API's answers for the static demo site |
 
-API docs (OpenAPI) are at http://localhost:3000/api/v1/docs. The production stack (`docker-compose.prod.yml`, with Caddy
-for HTTPS) runs the same code; `.env.example` lists every setting.
+API docs (OpenAPI) are at http://localhost:3000/api/v1/docs.
 
-## Results (measured)
+## Tech stack
 
-Every number below was measured on the default seed (SEED 42, 10,000 parcels, model `v1-8e40ce03`). The risk metrics come
-from a gold set of 400 parcels with clean labels that was never used for training, calibration or any design choice.
+| Layer | Tools |
+| --- | --- |
+| Frontend | Next.js 16, React 19, TypeScript (strict), SWR, MapLibre GL JS with OpenFreeMap |
+| API | FastAPI, Pydantic, SQLAlchemy 2, JWT in an httpOnly cookie |
+| Data | PostgreSQL 19 with PostGIS 3.7, Redis 8 |
+| Jobs | Celery 5 with retries, backoff and a dead-letter list |
+| ML and pricing | pandas, scikit-learn, XGBoost with TreeSHAP, NumPy |
+| Quality | pytest, Playwright, axe, k6, ruff, ESLint, GitHub Actions |
+| Delivery | Docker Compose, Caddy, Cloudflare Pages, GitHub Codespaces |
 
-| Area | Target | Result |
-| --- | --- | --- |
-| Title rules | catch every injected defect, no false flags | 4,852 injected defects in 3,870 parcels: **100% caught, 0 false flags** |
-| Risk ranking (PR-AUC) | beat both baselines | **0.632** vs logistic regression 0.611 and a rule checklist 0.417 |
-| Recall at 90% precision | beat both baselines | **25.0%** vs 21.1% and 3.9% |
-| Calibration (15-bin ECE) | ≤ 0.05 | **0.046** (uncalibrated 0.094) |
-| Abstention | fewer false "clear" results at ≥ 85% coverage | false clears **20 → 15** at 93.8% coverage |
-| Option pricing | lattice and Monte Carlo within 2% | every option worth ≥ 0.1% of its parcel agrees within 2% (worst 1.75%) |
-| Map viewport | p95 ≤ 200 ms at 100 users | **84 ms** straight to the API, **87–112 ms** through HTTPS (production stack on a laptop; 200–297 ms while it was under memory pressure) |
-| Duplicate ledger writes | 0 under concurrency | **0**: 50 clients paying one bayana at once with one key get one ledger entry; 50 racing moves get 1 win and 49 refusals |
-| Engine test coverage | ≥ 80% | **100%** (499 backend tests; 87 browser tests, every role's guided demo included) |
-
-Each number is reproducible: `make reset` rebuilds the same world and the same model version from `SEED`.
-
-## Repository layout
+<details>
+<summary><b>Repository layout</b></summary>
 
 ```
 backend/app/
-  engines/      pure domain logic: chain.py, gaps.py, features.py, risk.py, pricing.py, escrow.py, whatif.py, assembly.py
+  engines/      pure domain logic: chain, gaps, features, risk, pricing, escrow, whatif, assembly
   routes/       FastAPI endpoints: validate → load → engine → save → respond
   ml/train.py   baselines, XGBoost, calibration, gold-set metrics, model card
-  data/         synthetic world generator and the seed
+  data/         the synthetic world's generator, the seed, and the snapshot recorder
   worker.py     Celery tasks: score, quote, retrain
-  models.py     every table · schemas.py every request/response · bundle.py rows ↔ bundles
 backend/tests/  pytest: one file per engine and per route
-frontend/src/   Next.js pages (app/), components/, lib/api.ts (typed client + job polling)
-frontend/e2e/   Playwright: every role's guided demo, axe accessibility on every screen
-loadtest/       k6 scripts · db/ PostGIS image · Caddyfile + docker-compose.prod.yml for production
+frontend/src/   Next.js pages, components, lib/api.ts (typed client) and lib/snapshot.ts (the recorded demo)
+frontend/e2e/   Playwright on the live stack · e2e-snapshot/ on the static site
+loadtest/       k6 scripts · docker-compose.prod.yml and Caddyfile for production · .devcontainer for Codespaces
 ```
 
-## Deploy
+</details>
 
-The production stack is `docker-compose.prod.yml`: the same six services plus Caddy for automatic HTTPS. Any Linux VM
-with 2+ GB of RAM and Docker runs it (every image is multi-arch, so an Arm VM such as Oracle Cloud's Always Free
-Ampere A1 works):
+<details>
+<summary><b>Design decisions</b></summary>
 
-```bash
-git clone <this repo> && cd <this repo>
-cp .env.example .env   # then set strong secrets and SITE_ADDRESS=<your domain>
-docker compose -f docker-compose.prod.yml up --build --detach --wait
-```
+| Choice | Over | Why |
+| --- | --- | --- |
+| Rules first, ML second | One model for everything | Records prove a broken chain; the model weighs only what rules cannot decide |
+| A calibrated probability with abstention | A raw score | A 20% score should mean about 1 in 5, and thin evidence should reach a person |
+| Flags computed on read | A flags table | Derived data that is never stored cannot go stale |
+| A same-origin proxy and an httpOnly cookie | Tokens in localStorage | No CORS, and page scripts can never read the session |
+| Polling `/jobs/{id}` | WebSockets | Jobs take milliseconds to seconds; polling is simpler and enough |
+| A recorded snapshot for the public link | An always-on server, or the engines rewritten in TypeScript | Free and always up, and every number stays the backend's own |
 
-Point your domain's A record at the server and open ports 80 and 443; Caddy fetches the certificate by itself.
+</details>
 
-## Known limitations
+## Scope and roadmap
 
-- **The model is not monotone in the flags.** Curing a defect should never raise a title's risk, but XGBoost is not
-  forced to respect that. On the default seed, doing every cure that applies lowers the score of 2,758 of the 2,910
-  scored parcels with a curable flag, leaves 12 unchanged and **raises it slightly on 140 (4.8%)**. The what-if panel
-  says so when it happens, and the model card measures it after every training. The fix is XGBoost's
-  `monotone_constraints` on the flag counts, but changing the model means re-running the gold-set evaluation, so it is
-  left as a deliberate decision rather than a quiet change.
-- **Synthetic world.** Records and outcomes come from a documented simulation, so the model's lead over logistic
-  regression (2.0 points of PR-AUC) says the pipeline works, not how it would do on real court data.
-- **Calibration sits at the sampling floor.** On 375 scored gold parcels a perfectly calibrated model would show an ECE
-  of 0.051 on average, so 0.046 is as good as this sample can show.
-- **Value pushes the score up a little even on flag-free land** (the 13–20% reliability bin: predicted 17%, observed
-  11%).
-- **Public demo accounts** can write: sign-ins (10 a minute), writes (120 a minute per IP) and retraining (one every 10
-  minutes) are limited, and a reset restores the demo data from the seed.
-- A site's basket option is priced but not issued; co-owners share one seller account; a quote stays issuable for 24
-  hours even if the parcel is re-scored meanwhile.
+- **A synthetic world, built to be checked.** A deterministic generator plants defects at documented rates (CAG's
+  7.77% failed transfers among them), so the rules can be scored against ground truth. Real court and registry data is
+  the next step for the model.
+- **Monotone cures.** Applying every cure lowers the score on 94.8% of curable parcels; on 4.8% it rises slightly,
+  because XGBoost is free to learn interactions. The model card measures this after every training and the what-if
+  panel says so on the spot. Monotone constraints on the flag counts, with a fresh gold-set evaluation, are the next
+  model version.
+- **Calibration at the sampling floor.** On 375 scored gold parcels a perfectly calibrated model would average an ECE
+  of 0.051; 0.046 is as tight as this sample can show. A larger gold set will tighten it.
+- **To 10 million parcels.** Vector tiles in place of per-view GeoJSON, parcels partitioned by district, read replicas
+  for the map. The engines stay as they are: they are pure functions of one parcel's records.
 
 ## Disclaimers
 
@@ -170,3 +230,11 @@ Point your domain's A record at the server and open ports 80 and 443; Caddy fetc
    to human review, in line with RBI's FREE-AI principles.
 
 Basemap © OpenStreetMap contributors, served by OpenFreeMap.
+
+---
+
+<div align="center">
+
+**Parth Mistry** · [GitHub](https://github.com/parthmistry903) · [LinkedIn](https://www.linkedin.com/in/parth-mistry-771064329) · [Portfolio](https://code.parthmistry.me)
+
+</div>

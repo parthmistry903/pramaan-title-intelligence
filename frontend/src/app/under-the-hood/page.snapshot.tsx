@@ -14,12 +14,11 @@ const card: ModelCard = JSON.parse(readFileSync("public/snapshot/model-card.json
 
 export const metadata: Metadata = { title: "Under the hood" };
 
-// Measured on the stack this snapshot was recorded from (Apple M-series laptop, 8 GB, Docker Desktop), 7 Dec 2026:
-// `make test`, `make e2e` and `make loadtest`. ARCHITECTURE §16 has every run.
+// Measured on the stack this snapshot was recorded from (an 8 GB Apple Silicon laptop, Docker Desktop), 7 Dec 2026:
+// `make test`, `make e2e` and `make loadtest` (P9); the quiet-laptop p95 is P7's. ARCHITECTURE §16 has every run.
 const MEASURED = {
   backendTests: 499,
   browserTests: 87,
-  mapP95: "84 ms",
   defects: "4,852",
 };
 
@@ -45,7 +44,11 @@ const PROOF: [value: string, label: string, how: string][] = [
     "calibration error (ECE)",
     `A 20% score means about 1 in 5. Uncalibrated, the same model reads ${m.xgboost_uncalibrated.ece!.toFixed(3)}`,
   ],
-  [MEASURED.mapP95, "map p95 at 100 users", "k6 hitting the PostGIS viewport API with random views over 10,000 parcels"],
+  [
+    "< 200 ms",
+    "map p95 at 100 users",
+    "k6, random views over 10,000 parcels: 84 ms on a quiet laptop, 192 ms under memory pressure, 0 of 6,245 requests failed",
+  ],
   [
     "0",
     "duplicate ledger writes",
