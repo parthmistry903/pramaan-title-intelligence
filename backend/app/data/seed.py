@@ -1,8 +1,8 @@
-"""Creates the tables, the demo accounts and the synthetic land records; safe to run any number of times
-(FR-1–FR-4, FR-12, NFR-9).
+"""Creates the tables, the demo accounts and the synthetic land records, trains the risk model and scores every parcel;
+safe to run any number of times (FR-1–FR-4, FR-6, FR-12, NFR-9).
 
 Run it with `make seed` (or `python -m app.data.seed` inside the backend container). Records load only into an empty
-database: change SEED or PARCEL_COUNT, then `make reset` to rebuild them.
+database and the model trains only into an empty artifacts volume: change SEED or PARCEL_COUNT, then `make reset`.
 """
 
 import time
@@ -11,11 +11,13 @@ from sqlalchemy import insert, select, text
 from sqlalchemy.orm import Session
 
 from app.bundle import refresh_summaries, save_bundles
-from app.config import ADMIN_EMAIL, ADMIN_PASSWORD, PARCEL_COUNT, SEED
+from app.config import ADMIN_EMAIL, ADMIN_PASSWORD, ARTIFACTS_DIR, PARCEL_COUNT, SEED
 from app.data.generator import World, generate
 from app.db import SessionLocal, create_tables
+from app.ml import train
 from app.models import Label, Parcel, Party, RestrictedZone, Role, User
 from app.security import hash_password
+from app.worker import score_parcels
 
 # The login page's one-click demo accounts. Public by design: the page shows this password,
 # and frontend/src/app/login/page.tsx uses the same value. Names are synthetic (C-2).
@@ -68,11 +70,23 @@ def seed_parcels(seed: int = SEED, count: int = PARCEL_COUNT) -> World | None:
     return world
 
 
+def seed_model() -> str:
+    """Train the model when none exists yet, then score every parcel that has no score; says what it did."""
+    trained = not (ARTIFACTS_DIR / "model.json").exists()
+    if trained:
+        train.run()
+    with SessionLocal() as db:
+        unscored = list(db.scalars(select(Parcel.id).where(Parcel.risk_tier.is_(None)).order_by(Parcel.id)))
+    if unscored:
+        score_parcels(unscored)
+    return f"model {'trained' if trained else 'kept'}; {len(unscored):,} parcels scored"
+
+
 if __name__ == "__main__":
     started = time.perf_counter()
     create_tables()
     seed_users()
     world = seed_parcels()
     loaded = f"{len(world.bundles):,} parcels loaded" if world else "parcels already loaded"
-    print(f"seed: tables ready; {len(DEMO_USERS)} demo users and the admin up to date; {loaded}", end="")
-    print(f" in {time.perf_counter() - started:.1f} s")
+    print(f"seed: tables ready; {len(DEMO_USERS)} demo users and the admin up to date; {loaded}; ", end="")
+    print(f"{seed_model()} in {time.perf_counter() - started:.1f} s")

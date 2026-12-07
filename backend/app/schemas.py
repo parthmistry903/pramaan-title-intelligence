@@ -1,12 +1,22 @@
 """Request and response shapes of the API (ARCHITECTURE §11), including the Bundle that every engine reads (§5)."""
 
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.models import ChargeSource, Gender, MutationStatus, PartyKind, Role, Severity, TransferKind, ZoneKind
+from app.models import (
+    ChargeSource,
+    Gender,
+    MutationStatus,
+    PartyKind,
+    RiskTier,
+    Role,
+    Severity,
+    TransferKind,
+    ZoneKind,
+)
 
 
 class LoginIn(BaseModel):
@@ -176,7 +186,50 @@ class Gaps(BaseModel):
     missing: list[str]  # the checks that failed
 
 
+class Reason(BaseModel):
+    """One TreeSHAP contribution, as a plain sentence with the records behind it (FR-6, §9)."""
+
+    feature: str  # the model's column (features.FEATURES)
+    contribution: float  # its change to the log-odds of a dispute: above 0 raises the risk, below 0 lowers it
+    text: str
+    evidence_ids: list[str]
+
+
+class Risk(BaseModel):
+    """What the risk engine says about one parcel (FR-6): a calibrated probability and its reasons, or UNCLEAR."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    probability: float | None  # chance of a dispute, 0-1; None when the model abstains
+    tier: RiskTier
+    abstained: bool
+    reasons: list[Reason]  # the five biggest contributions, biggest first; none when abstaining
+    completeness: float
+    model_version: str
+
+
 # ---- Responses ----
+
+
+class Score(Risk):
+    """A logged prediction: a row of risk_scores (NFR-6)."""
+
+    input_hash: str
+    created_at: datetime
+
+
+class JobQueued(BaseModel):
+    job_id: str
+
+
+class Job(BaseModel):
+    """A background job (NFR-3): PENDING, STARTED, RETRY, SUCCESS or FAILURE. Celery cannot tell an unknown job from a
+    queued one, so an unknown ID reads PENDING."""
+
+    job_id: str
+    status: str
+    result: dict | None = None
+    error: str | None = None
 
 
 class Ingested(BaseModel):
@@ -196,6 +249,8 @@ class ParcelOut(ParcelIn):
     bundle_hash: str
     flag_count: int
     worst_severity: Severity | None
+    risk_tier: RiskTier | None  # None until the parcel is first scored
+    risk: Score | None  # the latest score, with its reasons
 
 
 class ChainOut(Chain):
@@ -211,4 +266,5 @@ class SearchHit(BaseModel):
     village: str
     survey_no: str
     worst_severity: Severity | None
+    risk_tier: RiskTier | None
     center: tuple[float, float] | None  # [longitude, latitude] to fly to; None when the parcel has no polygon

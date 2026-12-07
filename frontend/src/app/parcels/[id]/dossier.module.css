@@ -1,4 +1,4 @@
-/* Parcel dossier (FR-2–FR-4): one column that reads top to bottom, like an advocate's report. */
+/* Parcel dossier (FR-2–FR-4, FR-6): one column that reads top to bottom, like an advocate's report. */
 
 .page {
   display: grid;
@@ -160,6 +160,180 @@
   background: var(--text-muted);
 }
 
+/* ---------- Dispute risk (P4) ---------- */
+.sectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+}
+
+.verdict {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1.1rem;
+}
+
+/* The section's one headline number: the same sans, proportional figures */
+.figure {
+  font-size: 3rem;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.verdictText {
+  display: grid;
+  justify-items: start;
+  gap: 0.35rem;
+}
+
+.plain {
+  max-width: 40rem;
+  font-size: 1.0625rem;
+}
+
+/* One fact per row: its sentence and records, a diverging bar, its push in log-odds. Phones put the bar under it. */
+.reasons {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reason {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 3.25rem;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.reason > div {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 0.3rem;
+}
+
+.push {
+  font-size: 0.8125rem;
+  text-align: right;
+}
+
+/* The bar grows from the zero line in the middle: square there, rounded at its data end */
+.track {
+  position: relative;
+  height: 0.875rem;
+}
+
+.track::before {
+  content: "";
+  position: absolute;
+  top: -0.3rem;
+  bottom: -0.3rem;
+  left: 50%;
+  border-left: 1px solid var(--border-strong);
+}
+
+.raise,
+.lower {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.raise {
+  left: 50%;
+  border-radius: 0 4px 4px 0;
+  background: var(--risk-high);
+}
+
+.lower {
+  right: 50%;
+  border-radius: 4px 0 0 4px;
+  background: var(--risk-low);
+}
+
+.note {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+/* The buyer's view: what raises the risk beside what lowers it */
+.sides {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.side {
+  display: grid;
+  align-content: start;
+  gap: 0.6rem;
+}
+
+.side h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9375rem;
+}
+
+/* A key in the bar colours, next to words that say the same */
+.side h3::before {
+  content: "";
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 2px;
+}
+
+.raises h3::before {
+  background: var(--risk-high);
+}
+
+.lowers h3::before {
+  background: var(--risk-low);
+}
+
+.side ul {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.side li {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.escalate {
+  display: flex;
+  gap: 0.75rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+}
+
+.escalate > svg {
+  flex: none;
+  margin-top: 0.15rem;
+  color: var(--accent-ink);
+}
+
+.escalate > div {
+  display: grid;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.escalate h3 {
+  font-size: 1rem;
+}
+
 .problem {
   display: grid;
   gap: 1rem;
@@ -184,5 +358,15 @@
   }
   .section {
     padding: 1.5rem 1.75rem;
+  }
+  .reason {
+    grid-template-columns: minmax(0, 1fr) 12rem 3.25rem;
+    gap: 0.4rem 1.25rem;
+  }
+  .reason > div {
+    grid-column: auto;
+  }
+  .sides {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

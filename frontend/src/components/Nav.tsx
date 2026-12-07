@@ -13,6 +13,7 @@ import { ROLES } from "@/lib/roles";
 const LINKS: { href: string; label: string; roles?: Role[] }[] = [
   { href: "/", label: "Overview" },
   { href: "/map", label: "Map" },
+  { href: "/model", label: "Model" },
 ];
 
 export function Nav() {

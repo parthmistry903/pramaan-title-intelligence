@@ -55,6 +55,11 @@ INTERACTION_LOGIT = {  # pairs that are worse together than apart
     ("EXCLUDED_HEIR", "MUTATION_LAG"): 1.0,
     ("RESTRICTED_OVERLAP", "AREA_VARIANCE"): 1.0,
 }
+# People fight over valuable land: the defect weights above (interactions included) are multiplied by
+# value / STAKES_INR, so a defect counts a quarter as much on ₹50 lakh land and four times as much on ₹8 crore land.
+# P4 added this: without it the hidden model was additive in the flags, and logistic regression matched XGBoost
+# (PLAN.md, P4's log entry).
+STAKES_INR = 20_000_000  # ₹2 crore, about the median parcel value
 THIN_LOGIT = 1.2  # missing records hide defects nobody can see
 CO_OWNER_LOGIT = 0.2  # per current holder beyond two: more owners, more quarrels
 NOISE_SD = 0.7  # causes nothing in the records explains
@@ -294,7 +299,7 @@ class Generator:
         self.world.injected[ulpin] = sorted(codes)
         if thin:
             self.world.thin.add(ulpin)
-        self.outcomes.append((ulpin, district, self.outcome(district, codes, thin, len(holders))))
+        self.outcomes.append((ulpin, district, self.outcome(district, codes, thin, len(holders), value)))
 
     def deeds(self, sro: str, value: float, codes: set[str]) -> list[dict]:
         """The deed chain, oldest first, shaped so each injected chain code fires once and nothing else does."""
@@ -468,10 +473,11 @@ class Generator:
 
     # ---- outcomes and labels ----
 
-    def outcome(self, district: str, codes: set[str], thin: bool, holders: int) -> bool:
+    def outcome(self, district: str, codes: set[str], thin: bool, holders: int, value: float) -> bool:
         """Draw the true dispute outcome from the hidden model (§10)."""
-        logit = BASE_LOGIT + DISTRICT_PRIOR[district] + sum(DEFECT_LOGIT[code] for code in codes)
-        logit += sum(weight for (a, b), weight in INTERACTION_LOGIT.items() if a in codes and b in codes)
+        defects = sum(DEFECT_LOGIT[code] for code in codes)
+        defects += sum(weight for (a, b), weight in INTERACTION_LOGIT.items() if a in codes and b in codes)
+        logit = BASE_LOGIT + DISTRICT_PRIOR[district] + defects * value / STAKES_INR
         logit += THIN_LOGIT * thin + CO_OWNER_LOGIT * max(0, holders - 2) + self.rng.gauss(0, NOISE_SD)
         return self.rng.random() < 1 / (1 + math.exp(-logit))
 

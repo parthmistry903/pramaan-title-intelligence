@@ -10,8 +10,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
-# Never run the app as root (Celery also refuses to run quietly as root)
-RUN useradd --create-home pramaan
+# Never run the app as root (Celery also refuses to run quietly as root). A new artifacts volume copies this folder's
+# owner, so the seed can write the model into it.
+RUN useradd --create-home pramaan && mkdir /artifacts && chown pramaan /artifacts
 USER pramaan
 
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

@@ -9,6 +9,12 @@ bcrypt==5.1.0
 redis==8.2.0
 celery==5.7.0
 
+# Risk model (P4): feature tables, baselines and calibration, the model and its TreeSHAP
+numpy==2.5.5
+pandas==3.1.2
+scikit-learn==1.9.1
+xgboost==3.4.1
+
 # Tests and lint (httpx2 powers FastAPI's TestClient)
 pytest==9.2.0
 pytest-cov==7.1.0

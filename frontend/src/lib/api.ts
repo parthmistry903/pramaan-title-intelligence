@@ -48,6 +48,17 @@ export function useApi<T>(path: string | null, options?: SWRConfiguration<T, Api
   return useSWR<T, ApiError>(path, (key: string) => api<T>(key), options);
 }
 
+/** Polls GET /jobs/{id} until the job succeeds (its result) or fails (an ApiError); gives up after 30 s (NFR-3). */
+export async function waitForJob<T>(id: string): Promise<T> {
+  for (let attempt = 0; attempt < 60; attempt++) {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    const job = await api<Job<T>>(`/jobs/${id}`);
+    if (job.status === "SUCCESS") return job.result as T;
+    if (job.status === "FAILURE") throw new ApiError(500, job.error ?? "The job failed.");
+  }
+  throw new ApiError(0, "This is taking longer than usual. Try again in a minute.");
+}
+
 // ---- Parcel records (ARCHITECTURE §8, §11). Money arrives as strings ("9000000.00") and dates as "YYYY-MM-DD". ----
 
 export type Severity = "HIGH" | "MEDIUM" | "LOW";
@@ -68,6 +79,9 @@ export type FlagCode =
 /** One problem an engine found: `value` is its measurement, `detail` one plain sentence naming the unit */
 export type Flag = { code: FlagCode; severity: Severity; value: number; detail: string; evidence_ids: string[] };
 
+/** UNCLEAR: too little evidence to score; null: not scored yet */
+export type RiskTier = "LOW" | "MEDIUM" | "HIGH" | "UNCLEAR";
+
 /** A feature of GET /parcels (polygons): the map summary that colours it */
 export type MapParcel = {
   id: number;
@@ -76,9 +90,25 @@ export type MapParcel = {
   survey_no: string;
   flag_count: number;
   worst_severity: Severity | null;
+  risk_tier: RiskTier | null;
 };
 
-/** GET /parcels/{id}: the RoR entry, polygon, holders and map summary */
+/** One TreeSHAP contribution: `contribution` is its change to the log-odds of a dispute (above 0 raises the risk) */
+export type Reason = { feature: string; contribution: number; text: string; evidence_ids: string[] };
+
+/** A logged risk score (FR-6): probability 0-1, or null with tier UNCLEAR when the model abstained */
+export type Score = {
+  probability: number | null;
+  tier: RiskTier;
+  abstained: boolean;
+  reasons: Reason[];
+  completeness: number;
+  model_version: string;
+  input_hash: string;
+  created_at: string;
+};
+
+/** GET /parcels/{id}: the RoR entry, polygon, holders, map summary and the latest risk score */
 export type Parcel = MapParcel & {
   district: string;
   taluka: string;
@@ -89,6 +119,7 @@ export type Parcel = MapParcel & {
   ror_holders: Party[];
   cersai_checked: boolean;
   bundle_hash: string;
+  risk: Score | null;
 };
 
 export type Deed = {
@@ -121,6 +152,47 @@ export type Chain = {
 
 /** GET /parcels/{id}/gaps */
 export type Gaps = { flags: Flag[]; completeness: number; missing: string[] };
+
+/** GET /jobs/{id}: a background job; `result` arrives with SUCCESS */
+export type Job<T> = { job_id: string; status: string; result: T | null; error: string | null };
+
+/** GET /model/card: what ml/train.py measured on the gold set (NFR-6) */
+export type Metrics = {
+  pr_auc: number;
+  recall_at_precision_90: number;
+  brier?: number;
+  log_loss?: number;
+  ece?: number;
+};
+export type ModelCard = {
+  model_version: string;
+  seed: number;
+  records_as_of: string;
+  intended_use: string;
+  limitations: string[];
+  features: string[];
+  calibration: { platt_slope: number; platt_intercept: number; label_noise: number };
+  tiers: { MEDIUM: number; HIGH: number };
+  data: {
+    parcels: number;
+    train: number;
+    calibration: number;
+    gold: number;
+    gold_scored: number;
+    gold_disputed: number;
+    abstained: number;
+  };
+  metrics: Record<"xgboost" | "xgboost_uncalibrated" | "logistic_regression" | "rule_checklist", Metrics>;
+  reliability: { predicted: number; observed: number; count: number }[];
+  abstention: {
+    coverage: number;
+    false_clear_forced: number;
+    false_clear_abstaining: number;
+    accuracy_forced: number;
+    accuracy_abstaining: number;
+  };
+  coverage_curve: { coverage: number; accuracy: number }[];
+};
 
 /** GET /parcels/search */
 export type SearchHit = Omit<MapParcel, "flag_count"> & { center: [number, number] | null };

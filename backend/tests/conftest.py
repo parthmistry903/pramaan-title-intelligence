@@ -1,8 +1,9 @@
-"""Test fixtures: a separate test database and Redis db with the demo users and a small synthetic world, an API
-client, and a clean bundle for the engine tests (ARCHITECTURE §14)."""
+"""Test fixtures: a separate test database, Redis db and model folder with the demo users, a small synthetic world and a
+model trained on it; an API client; and a clean bundle for the engine tests (ARCHITECTURE §14)."""
 
 import copy
 import os
+import tempfile
 
 from sqlalchemy.engine import make_url
 
@@ -11,22 +12,28 @@ from sqlalchemy.engine import make_url
 TEST_DB = make_url(os.environ["DATABASE_URL"]).set(database="pramaan_test")
 os.environ["DATABASE_URL"] = TEST_DB.render_as_string(hide_password=False)
 os.environ["REDIS_URL"] = os.environ["REDIS_URL"].rsplit("/", 1)[0] + "/15"
+os.environ["ARTIFACTS_DIR"] = tempfile.mkdtemp(prefix="pramaan-model-")
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 
-from app.data.seed import seed_parcels, seed_users
+from app.data.seed import seed_model, seed_parcels, seed_users
 from app.db import Base, create_tables, engine, redis_client
 from app.main import app
 from app.schemas import Bundle
+from app.worker import celery_app
+
+# Tests that run tasks eagerly keep their results in Redis, so /jobs can read them. Set before any task is first used:
+# Celery copies this setting onto each task then.
+celery_app.conf.task_store_eager_result = True
 
 TEST_SEED, TEST_PARCELS = 7, 600  # small enough to load in about a second, big enough to inject every defect
 
 
 @pytest.fixture(scope="session", autouse=True)
 def world():
-    """Fresh tables, the demo users and a small synthetic world in the test database, once per run."""
+    """Fresh tables, the demo users, a small synthetic world and a model trained on it, once per run."""
     server = create_engine(TEST_DB.set(database="postgres"), isolation_level="AUTOCOMMIT")
     with server.connect() as conn:
         if not conn.scalar(text("SELECT 1 FROM pg_database WHERE datname = 'pramaan_test'")):
@@ -35,7 +42,9 @@ def world():
     Base.metadata.drop_all(engine)
     create_tables()
     seed_users()
-    return seed_parcels(TEST_SEED, TEST_PARCELS)
+    world = seed_parcels(TEST_SEED, TEST_PARCELS)
+    seed_model()
+    return world
 
 
 @pytest.fixture(autouse=True)

@@ -93,11 +93,6 @@
   vertical-align: -0.1rem;
 }
 
-.clean {
-  --swatch: var(--text-muted);
-  background: transparent;
-}
-
 .zone {
   --swatch: var(--zone);
   border-style: dashed;

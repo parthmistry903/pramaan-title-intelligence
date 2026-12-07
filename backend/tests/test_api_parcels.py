@@ -183,11 +183,12 @@ def test_viewport_returns_the_polygons_in_the_box_and_their_centroids(client):
     polygons = response.json()["features"]
     assert parcel.id in [feature["id"] for feature in polygons]
     assert {feature["geometry"]["type"] for feature in polygons} == {"Polygon"}
-    assert set(polygons[0]["properties"]) == {"ulpin", "village", "survey_no", "flag_count", "worst_severity"}
+    summary = {"ulpin", "village", "survey_no", "flag_count", "worst_severity", "risk_tier"}
+    assert set(polygons[0]["properties"]) == summary
     points = signed_in.get(f"/api/v1/parcels?bbox={around(parcel.id)}&shape=point").json()["features"]
     assert sorted(point["id"] for point in points) == sorted(feature["id"] for feature in polygons)
     assert all(
-        point["geometry"]["type"] == "Point" and point["properties"].keys() == {"worst_severity"} for point in points
+        point["geometry"]["type"] == "Point" and point["properties"].keys() == {"risk_probability"} for point in points
     )
 
 

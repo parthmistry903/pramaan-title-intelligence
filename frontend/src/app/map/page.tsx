@@ -1,13 +1,13 @@
 "use client";
-// Map explorer (FR-5): find a parcel by search or on the map, read its summary in the side panel (a sheet on phones),
-// open its dossier, and gather parcels into a selection for the assembly check (P6).
+// Map explorer (FR-5, FR-6): find a parcel by search or on the map, read its summary and risk in the side panel (a
+// sheet on phones), open its dossier, and gather parcels into a selection for the assembly check (P6).
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { ParcelMap } from "@/components/ParcelMap";
-import { SeverityChip } from "@/components/SeverityChip";
+import { RiskChip } from "@/components/SeverityChip";
 import { useApi, type MapParcel, type Parcel, type SearchHit } from "@/lib/api";
-import { rupees, sqm } from "@/lib/format";
+import { percent, rupees, sqm } from "@/lib/format";
 import styles from "./map.module.css";
 
 type Picked = Pick<MapParcel, "id" | "village" | "survey_no">;
@@ -120,7 +120,7 @@ function Search({ onFound }: { onFound: (hit: SearchHit) => void }) {
                       {hit.village} {hit.survey_no}
                     </span>
                     <span className="mono muted">{hit.ulpin}</span>
-                    <SeverityChip severity={hit.worst_severity} />
+                    <RiskChip tier={hit.risk_tier} />
                   </button>
                 </li>
               ))}
@@ -188,7 +188,10 @@ function ParcelPanel({ id, inTray, onToggle, onClose }: PanelProps) {
       ) : (
         <>
           <p className={styles.kicker}>
-            <SeverityChip severity={parcel.worst_severity} />
+            <RiskChip tier={parcel.risk_tier} />
+            {parcel.risk?.probability != null && (
+              <span className="muted">{percent(parcel.risk.probability)} chance of a dispute</span>
+            )}
             {parcel.flag_count > 0 && (
               <span className="muted">
                 {parcel.flag_count} {parcel.flag_count === 1 ? "flag" : "flags"}

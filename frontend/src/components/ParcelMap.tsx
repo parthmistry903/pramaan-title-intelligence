@@ -1,6 +1,6 @@
 "use client";
-// The explorer's map (FR-5, NFR-14): an attributed OpenFreeMap basemap that matches the theme, the restricted zones, a
-// heatmap of flagged parcels when zoomed out and parcel polygons coloured by their worst flag when zoomed in.
+// The explorer's map (FR-5, FR-6, NFR-14): an attributed OpenFreeMap basemap that matches the theme, the restricted
+// zones, a heatmap of expected disputes when zoomed out and parcel polygons coloured by their risk tier when zoomed in.
 // MapLibre draws; the page owns the selection and hears about clicks.
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { FeatureCollection } from "geojson"; // GeoJSON's types, installed with maplibre-gl
@@ -14,8 +14,8 @@ import {
   type LayerSpecification,
 } from "maplibre-gl";
 import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from "react";
-import { SEVERITY_LABEL } from "@/components/SeverityChip";
-import { api, type MapParcel, type Severity } from "@/lib/api";
+import { TIER_LABEL } from "@/components/SeverityChip";
+import { api, type MapParcel, type RiskTier } from "@/lib/api";
 import styles from "./ParcelMap.module.css";
 
 // MapLibre looks for its web worker next to its own script, which bundling moves; point it at the bundled copy
@@ -27,18 +27,19 @@ const STYLE = {
   light: "https://tiles.openfreemap.org/styles/positron",
 };
 const START = { center: [75.4, 18.8] as [number, number], zoom: 5.6 }; // all twenty seeded villages in view
-const PARCEL_ZOOM = 12; // parcels are fetched and drawn from here; further out, the heatmap shows where the flags are
+const PARCEL_ZOOM = 12; // parcels are fetched and drawn from here; further out, the heatmap shows where the risk is
 const FOCUS_ZOOM = 16.5; // a parcel found by search fills a good part of the screen
 
-// What colours a parcel, and how much it heats the heatmap. P4 switches this to the risk tier: the property, its
-// classes and the legend title change together.
-const COLOR_BY = "worst_severity";
-const LEGEND_TITLE = "Worst flag";
-const CLASSES: { value: Severity; color: string; heat: number }[] = [
-  { value: "HIGH", color: "--risk-high", heat: 1 },
-  { value: "MEDIUM", color: "--risk-medium", heat: 0.5 },
-  { value: "LOW", color: "--risk-low", heat: 0.2 },
-]; // parcels without a flag add no heat
+// What colours a parcel: its risk tier. UNCLEAR is neutral, because thin evidence is not a level of risk; a parcel
+// not scored yet stays clear. Each heatmap point weighs its dispute probability, so the heat is expected disputes.
+const COLOR_BY = "risk_tier";
+const LEGEND_TITLE = "Dispute risk";
+const CLASSES: { value: RiskTier; color: string }[] = [
+  { value: "HIGH", color: "--risk-high" },
+  { value: "MEDIUM", color: "--risk-medium" },
+  { value: "LOW", color: "--risk-low" },
+  { value: "UNCLEAR", color: "--risk-unclear" },
+];
 
 type Sources = Record<"zones" | "points" | "parcels", FeatureCollection>;
 const EMPTY: FeatureCollection = { type: "FeatureCollection", features: [] };
@@ -163,13 +164,9 @@ export function ParcelMap({ selectedId, trayIds, focus, onPick }: Props) {
               {CLASSES.map((c) => (
                 <li key={c.value}>
                   <span className={styles.swatch} style={{ "--swatch": `var(${c.color})` } as CSSProperties} />
-                  {SEVERITY_LABEL[c.value]}
+                  {TIER_LABEL[c.value]}
                 </li>
               ))}
-              <li>
-                <span className={`${styles.swatch} ${styles.clean}`} />
-                No flags
-              </li>
               <li>
                 <span className={`${styles.swatch} ${styles.zone}`} />
                 Restricted zone
@@ -182,11 +179,11 @@ export function ParcelMap({ selectedId, trayIds, focus, onPick }: Props) {
           </>
         ) : (
           <>
-            <h2>Flagged parcels</h2>
+            <h2>Expected disputes</h2>
             <span className={styles.ramp} />
             <p className={styles.rampScale}>
-              <span>Fewer, milder</span>
-              <span>More, severe</span>
+              <span>Fewer</span>
+              <span>More</span>
             </p>
             <ul>
               <li>
@@ -219,11 +216,9 @@ function addOverlays(map: MapLibreMap, sources: Sources, selectedId: number | nu
   const text = css("--text");
   const zone = css("--zone");
   const [medium, high] = [css("--risk-medium"), css("--risk-high")];
-  // ["match", property, "HIGH", value, "MEDIUM", value, …, otherwise]; MapLibre's types cannot follow the spread
-  const byClass = (values: (c: (typeof CLASSES)[number]) => string | number, otherwise: string | number) => {
-    const pairs = CLASSES.flatMap((c) => [c.value, values(c)]);
-    return ["match", ["get", COLOR_BY], ...pairs, otherwise] as unknown as ExpressionSpecification;
-  };
+  // ["match", property, "HIGH", colour, "MEDIUM", colour, …, otherwise]; MapLibre's types cannot follow the spread
+  const colours = CLASSES.flatMap((c) => [c.value, css(c.color)]);
+  const fill = ["match", ["get", COLOR_BY], ...colours, rgba(text, 0.04)] as unknown as ExpressionSpecification;
   const basemap = map.getStyle().layers;
   const labels = basemap[basemap.findLastIndex((layer) => layer.type !== "symbol") + 1]?.id;
 
@@ -242,7 +237,7 @@ function addOverlays(map: MapLibreMap, sources: Sources, selectedId: number | nu
       source: "points",
       maxzoom: PARCEL_ZOOM + 1,
       paint: {
-        "heatmap-weight": byClass((c) => c.heat, 0),
+        "heatmap-weight": ["coalesce", ["get", "risk_probability"], 0],
         "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 5, 8, 8, 10, 10, 12, PARCEL_ZOOM, 20],
         // Tuned by eye on the seeded data: zoomed out, each village is one spot; from zoom 10 the intensity climbs
         // (fewer parcels fall under each point's radius) so a village's worst corners stand out without saturating
@@ -261,7 +256,7 @@ function addOverlays(map: MapLibreMap, sources: Sources, selectedId: number | nu
       type: "fill",
       source: "parcels",
       minzoom: PARCEL_ZOOM,
-      paint: { "fill-color": byClass((c) => css(c.color), rgba(text, 0.04)), "fill-opacity": 0.5 },
+      paint: { "fill-color": fill, "fill-opacity": 0.5 },
     },
     {
       id: "parcels-line",

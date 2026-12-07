@@ -1,15 +1,16 @@
 "use client";
-// Parcel dossier (FR-2–FR-4): reads top to bottom like an advocate's report: the parcel's record, its title chain,
-// then the gaps between its records. Later phases add their sections in reading order: risk (P4), price and lock
-// (P5), what-if (P6).
+// Parcel dossier (FR-2–FR-4, FR-6): reads top to bottom like an advocate's report: the parcel's record, its dispute
+// risk, its title chain, then the gaps between its records. Later phases add their sections in reading order: price
+// and lock (P5), what-if (P6).
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ChainGraph } from "@/components/ChainGraph";
 import { Icon } from "@/components/Icon";
-import { SeverityChip } from "@/components/SeverityChip";
-import { useApi, type Chain, type Flag, type FlagCode, type Gaps, type Parcel } from "@/lib/api";
+import { RiskChip, SeverityChip } from "@/components/SeverityChip";
+import { useApi, useMe, type Chain, type Flag, type FlagCode, type Gaps, type Parcel } from "@/lib/api";
 import { rupees, sqm } from "@/lib/format";
 import styles from "./dossier.module.css";
+import { Evidence, RiskSection } from "./RiskSection";
 
 // Each flag in plain words, and how to read its value (ARCHITECTURE §9)
 const FLAGS: Record<FlagCode, [title: string, value: (v: number) => string]> = {
@@ -34,6 +35,7 @@ export default function DossierPage() {
   const parcel = useApi<Parcel>(`/parcels/${id}`);
   const chain = useApi<Chain>(`/parcels/${id}/chain`);
   const gaps = useApi<Gaps>(`/parcels/${id}/gaps`);
+  const { data: user } = useMe();
   const error = parcel.error ?? chain.error ?? gaps.error;
 
   if (error) {
@@ -56,7 +58,7 @@ export default function DossierPage() {
     );
   }
 
-  if (!parcel.data || !chain.data || !gaps.data) {
+  if (!parcel.data || !chain.data || !gaps.data || !user) {
     return (
       <main className={styles.page} aria-busy="true">
         <div className={`skeleton ${styles.titleSkeleton}`} />
@@ -76,7 +78,7 @@ export default function DossierPage() {
       </Link>
       <header className={`${styles.header} rise`}>
         <p className={styles.kicker}>
-          <SeverityChip severity={p.worst_severity} />
+          <RiskChip tier={p.risk_tier} />
           {flags.length > 0 && <span className="muted">{count(flags.length, "flag", "flags")}</span>}
         </p>
         <h1>Survey {p.survey_no}</h1>
@@ -116,6 +118,8 @@ export default function DossierPage() {
           </div>
         </dl>
       </header>
+
+      <RiskSection parcel={p} gaps={gaps.data} flags={flags} role={user.role} onScored={() => parcel.mutate()} />
 
       <section className={`panel ${styles.section} rise`} aria-labelledby="chain-title">
         <div>
@@ -157,16 +161,7 @@ function FlagList({ flags, clean }: { flags: Flag[]; clean: string }) {
               <span className="mono muted">{value(flag.value)}</span>
             </p>
             <p>{flag.detail}</p>
-            {flag.evidence_ids.length > 0 && (
-              <p className={styles.evidence}>
-                <span className="muted">Evidence</span>
-                {flag.evidence_ids.map((record) => (
-                  <span key={record} className="mono">
-                    {record}
-                  </span>
-                ))}
-              </p>
-            )}
+            <Evidence ids={flag.evidence_ids} />
           </li>
         );
       })}

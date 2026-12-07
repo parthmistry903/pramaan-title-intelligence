@@ -1,5 +1,5 @@
-"""Parcel records over HTTP: ingest a bundle; the map's viewport, search and zones; a parcel, its title chain and its
-gaps (FR-1–FR-5, §11)."""
+"""Parcel records over HTTP: ingest a bundle; the map's viewport, search and zones; a parcel with its latest risk score,
+its title chain and its gaps; queue a fresh score (FR-1–FR-6, §11)."""
 
 from typing import Annotated, Literal
 
@@ -12,13 +12,15 @@ from sqlalchemy.orm import Session
 from app import idempotency
 from app.bundle import fingerprint, load_bundles, party_ids, polygon_ewkt, refresh_summaries, save_bundles
 from app.config import AS_OF
+from app.db import redis_client
 from app.engines import chain, gaps
-from app.models import Parcel, Party, Role, User
-from app.schemas import Bundle, BundleIn, ChainOut, Gaps, Ingested, ParcelOut, SearchHit
+from app.models import Parcel, Party, RiskScore, Role, User
+from app.schemas import Bundle, BundleIn, ChainOut, Gaps, Ingested, JobQueued, ParcelOut, Score, SearchHit
 from app.security import DB, current_user, require_roles
+from app.worker import PARCEL_CACHE, score_parcel
 
 router = APIRouter(prefix="/parcels", tags=["parcels"], dependencies=[Depends(current_user)])
-Ingester = Annotated[User, Depends(require_roles(Role.ANALYST, Role.ADMIN))]
+AnalystOrAdmin = Annotated[User, Depends(require_roles(Role.ANALYST, Role.ADMIN))]
 KeyHeader = Annotated[str, Header(min_length=8, max_length=200)]
 ParcelId = Annotated[int, Path(ge=1, le=2**31 - 1)]  # the column's range: a bigger number is a 422, not a 500
 NUMBER = r"-?\d+(\.\d+)?"
@@ -31,10 +33,14 @@ ROW_LIMIT = 20_000
 SEARCH_LIMIT = 8  # hits the search box lists; more words narrow them
 ULPIN_PREFIX = 6  # shorter numbers are survey numbers: every ULPIN starts with 27 (Maharashtra), so "2" would match all
 GEOJSON = "application/geo+json"  # the GeoJSON media type (RFC 7946)
+# ponytail: a read that misses the cache while a new score commits can store the old score until this expires;
+# delete the key again a moment after the commit if that ever shows
+CACHE_SECONDS = 3600
 
 # The database builds the GeoJSON (RFC 7946) itself, so Python passes the text through without parsing a polygon.
 # ST_Intersects uses the GiST index on geom (NFR-1); parcels without a polygon never match. Coordinates keep 6
-# decimals (about 11 cm). A heatmap point carries only what weighs it: the whole map is 1.4 MB (110 KB gzipped).
+# decimals (about 11 cm). A heatmap point carries only what weighs it, its dispute probability: the whole map is 1.5 MB
+# (130 KB gzipped).
 VIEWPORT = text("""
     SELECT json_build_object('type', 'FeatureCollection', 'features', coalesce(json_agg(feature), '[]'))::text
     FROM (
@@ -42,10 +48,11 @@ VIEWPORT = text("""
             'type', 'Feature',
             'id', id,
             'geometry', ST_AsGeoJSON(CASE WHEN :points THEN ST_Centroid(geom) ELSE geom END, 6)::json,
-            'properties', CASE WHEN :points THEN json_build_object('worst_severity', worst_severity)
+            'properties', CASE
+                WHEN :points THEN json_build_object('risk_probability', round(risk_probability::numeric, 3))
                 ELSE json_build_object(
                     'ulpin', ulpin, 'village', village, 'survey_no', survey_no,
-                    'flag_count', flag_count, 'worst_severity', worst_severity
+                    'flag_count', flag_count, 'worst_severity', worst_severity, 'risk_tier', risk_tier
                 ) END
         ) AS feature
         FROM parcels
@@ -63,8 +70,9 @@ ZONES = text("""
 
 
 @router.post("/bundles", status_code=201)
-def ingest_bundle(bundle: BundleIn, db: DB, user: Ingester, idempotency_key: KeyHeader) -> Ingested:
-    """Store a parcel's records with their SHA-256 hash (FR-1). A replayed Idempotency-Key gets the first answer."""
+def ingest_bundle(bundle: BundleIn, db: DB, user: AnalystOrAdmin, idempotency_key: KeyHeader) -> Ingested:
+    """Store a parcel's records with their SHA-256 hash (FR-1), then queue its first risk score (FR-6). A replayed
+    Idempotency-Key gets the first answer."""
     digest = fingerprint(bundle)
     if (first := idempotency.claim(db, idempotency_key, user.id, digest)) is not None:
         return Ingested.model_validate(first)
@@ -84,6 +92,7 @@ def ingest_bundle(bundle: BundleIn, db: DB, user: Ingester, idempotency_key: Key
     )
     idempotency.remember(db, idempotency_key, result.model_dump(mode="json"))
     db.commit()
+    score_parcel.delay(parcel_id)
     return result
 
 
@@ -156,7 +165,7 @@ def search(db: DB, q: Annotated[str, Query(min_length=1, max_length=60)]) -> lis
 
     center = func.ST_Centroid(Parcel.geom)
     query = (
-        select(Parcel.id, Parcel.ulpin, Parcel.village, Parcel.survey_no, Parcel.worst_severity)
+        select(Parcel.id, Parcel.ulpin, Parcel.village, Parcel.survey_no, Parcel.worst_severity, Parcel.risk_tier)
         .add_columns(func.ST_X(center), func.ST_Y(center))
         .where(*map(matches, words))
         .order_by(Parcel.ulpin)  # village by village, then in survey order
@@ -169,9 +178,10 @@ def search(db: DB, q: Annotated[str, Query(min_length=1, max_length=60)]) -> lis
             village=village,
             survey_no=survey_no,
             worst_severity=severity,
+            risk_tier=tier,
             center=None if lon is None else (lon, lat),
         )
-        for id_, ulpin, village, survey_no, severity, lon, lat in db.execute(query)
+        for id_, ulpin, village, survey_no, severity, tier, lon, lat in db.execute(query)
     ]
 
 
@@ -189,10 +199,14 @@ def bundle_or_404(db: Session, parcel_id: int) -> Bundle:
 
 @router.get("/{parcel_id}")
 def get_parcel(parcel_id: ParcelId, db: DB) -> ParcelOut:
-    """A parcel's summary: its RoR entry, polygon, holders and map summary."""
+    """A parcel's summary (its RoR entry, polygon, holders and map summary) and its latest risk score. Cache-aside in
+    Redis: a new score deletes the cached answer (FR-5, FR-6, NFR-1)."""
+    if cached := redis_client.get(PARCEL_CACHE.format(parcel_id)):
+        return ParcelOut.model_validate_json(cached)
     bundle = bundle_or_404(db, parcel_id)
     row = db.get(Parcel, parcel_id)
-    return ParcelOut(
+    latest = db.scalar(select(RiskScore).where(RiskScore.parcel_id == parcel_id).order_by(RiskScore.id.desc()).limit(1))
+    parcel = ParcelOut(
         **dict(bundle.parcel),
         id=parcel_id,
         polygon_area_sqm=bundle.polygon_area_sqm,
@@ -200,7 +214,19 @@ def get_parcel(parcel_id: ParcelId, db: DB) -> ParcelOut:
         bundle_hash=row.bundle_hash,
         flag_count=row.flag_count,
         worst_severity=row.worst_severity,
+        risk_tier=row.risk_tier,
+        risk=Score.model_validate(latest) if latest else None,
     )
+    redis_client.set(PARCEL_CACHE.format(parcel_id), parcel.model_dump_json(), ex=CACHE_SECONDS)
+    return parcel
+
+
+@router.post("/{parcel_id}/score", status_code=202)
+def score(parcel_id: ParcelId, db: DB, user: AnalystOrAdmin) -> JobQueued:
+    """Queue a fresh risk score on the worker (FR-6); poll GET /jobs/{job_id} for its result."""
+    if db.get(Parcel, parcel_id) is None:
+        raise HTTPException(404, "No parcel with this ID")
+    return JobQueued(job_id=score_parcel.delay(parcel_id).id)
 
 
 @router.get("/{parcel_id}/chain")

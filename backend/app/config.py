@@ -2,6 +2,7 @@
 
 import os
 from datetime import date
+from pathlib import Path
 
 DATABASE_URL = os.environ["DATABASE_URL"]
 REDIS_URL = os.environ["REDIS_URL"]
@@ -11,6 +12,8 @@ ADMIN_EMAIL = os.environ["ADMIN_EMAIL"].strip().lower()
 ADMIN_PASSWORD = os.environ["ADMIN_PASSWORD"]
 SEED = int(os.environ.get("SEED", "42"))  # the same seed always generates the same records and labels
 PARCEL_COUNT = int(os.environ.get("PARCEL_COUNT", "10000"))
+# The trained model and its card: a Docker volume shared by seed, api and worker (the tests use a temporary folder)
+ARTIFACTS_DIR = Path(os.environ.get("ARTIFACTS_DIR", "/artifacts"))
 
 # The synthetic records are a snapshot of this day, and every rule that needs "today" uses it. So the stored map
 # summary, the model's training features and the flags computed on read always agree, on whatever day the demo runs.

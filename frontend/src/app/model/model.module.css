@@ -1,0 +1,301 @@
+/* Model card (NFR-6): headline tiles, the gold-set table, two charts and the fine print, top to bottom. */
+
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  align-content: start;
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+}
+
+.header {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.header h1 {
+  font-size: clamp(1.75rem, 3.6vw, 2.5rem);
+  letter-spacing: -0.02em;
+}
+
+.lede {
+  max-width: 46rem;
+  font-size: 1.0625rem;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+/* ---------- Headline tiles: the four §16 results ---------- */
+.tiles {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.tile {
+  display: grid;
+  align-content: start;
+  gap: 0.35rem;
+  padding: 1rem 1.1rem;
+}
+
+.tile dt {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.tile dd {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+}
+
+/* Proportional figures: a lone number at display size */
+.value {
+  font-size: 2rem;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.note {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+/* ---------- Sections ---------- */
+.section {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+  padding: 1.25rem;
+}
+
+.section h2 {
+  font-size: 1.25rem;
+}
+
+.sectionLede {
+  margin-top: 0.3rem;
+  color: var(--text-muted);
+}
+
+/* The table scrolls inside its panel on a phone; the page never does */
+.tableWrap {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.table th,
+.table td {
+  padding: 0.55rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.table th:first-child,
+.table td:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+.table thead th {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.table tbody th {
+  font-weight: 500;
+}
+
+/* Our model's row stands out by weight and a tint, not by a data colour */
+.table tr[data-ours] th,
+.table tr[data-ours] td {
+  background: color-mix(in oklab, var(--text) 5%, transparent);
+  font-weight: 600;
+}
+
+.charts {
+  display: grid;
+  gap: 1.25rem;
+}
+
+/* ---------- Charts: SVG in the theme's ink; colour is left to the risk tiers ---------- */
+.figure {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+}
+
+.chart {
+  display: block;
+  width: 100%;
+  max-width: 26rem;
+  height: auto;
+  overflow: visible;
+}
+
+.grid {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.tick {
+  fill: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.axisTitle {
+  fill: var(--text-muted);
+  font-size: 11px;
+}
+
+.diagonal {
+  stroke: var(--border-strong);
+  stroke-width: 1.5;
+}
+
+.line {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+/* Every point: a 24px invisible target around an 8px+ dot with a ring in the surface colour */
+.hit {
+  fill: transparent;
+}
+
+.dot {
+  fill: var(--text);
+  stroke: var(--surface-raised);
+  stroke-width: 2;
+  transition: r var(--fast) var(--ease-out);
+}
+
+.ring {
+  fill: var(--surface-raised);
+  stroke: var(--text);
+  stroke-width: 2;
+}
+
+.direct {
+  fill: var(--text);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.point {
+  cursor: default;
+  outline: none;
+}
+
+.point:hover .dot,
+.point:focus-visible .dot,
+.point:hover .ring,
+.point:focus-visible .ring {
+  stroke: var(--accent-ink);
+}
+
+.readout {
+  min-height: 1.4em;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.numbers summary {
+  width: fit-content;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.numbers[open] summary {
+  margin-bottom: 0.5rem;
+}
+
+.limits {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.facts {
+  display: grid;
+  gap: 0.75rem 1.5rem;
+  margin: 0;
+}
+
+.facts dt {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.facts dd {
+  margin: 0.15rem 0 0;
+}
+
+.problem {
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+  padding: 1.25rem;
+}
+
+.titleSkeleton {
+  width: min(18rem, 70%);
+  height: 2.75rem;
+}
+
+.panelSkeleton {
+  height: 16rem;
+  border-radius: var(--radius-lg);
+}
+
+@media (min-width: 640px) {
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 768px) {
+  .page {
+    gap: 1.5rem;
+    padding: 2rem 1.5rem 4rem;
+  }
+  .section {
+    padding: 1.5rem 1.75rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .charts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

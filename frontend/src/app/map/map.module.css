@@ -179,11 +179,14 @@
   right: 0.75rem;
 }
 
+/* Whole items wrap to a new line, never a phrase broken inside one */
 .kicker {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.35rem 0.6rem;
   padding-right: 3rem; /* clear of the close button */
+  white-space: nowrap;
 }
 
 .panel h2 {

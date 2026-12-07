@@ -30,6 +30,7 @@ MutationStatus = Literal["CERTIFIED", "PENDING", "REJECTED"]
 ChargeSource = Literal["EC", "CERSAI"]
 ZoneKind = Literal["FOREST", "WATER_BUFFER", "GOVT_LAND"]
 Severity = Literal["HIGH", "MEDIUM", "LOW"]
+RiskTier = Literal["LOW", "MEDIUM", "HIGH", "UNCLEAR"]  # UNCLEAR: too little evidence to score (§9)
 
 MONEY = Numeric(14, 2)  # rupees (ARCHITECTURE §7)
 PARTY_IDS = ARRAY(Integer)  # a deed's parties are always read with the deed, so no join table (§15)
@@ -75,9 +76,12 @@ class Parcel(Base):
     ror_holder_ids: Mapped[list[int]] = mapped_column(PARTY_IDS)
     cersai_checked: Mapped[bool]
     bundle_hash: Mapped[str] = mapped_column(String(64))  # SHA-256 of the bundle as ingested (FR-1)
-    # Map summary: derived from the engines' flags and refreshed whenever the records change (§8)
+    # Map summary: derived from the engines' flags and refreshed whenever the records change (§8), and from the latest
+    # risk score, refreshed by every new score (null until the parcel is first scored)
     flag_count: Mapped[int] = mapped_column(default=0)
     worst_severity: Mapped[Severity | None]
+    risk_probability: Mapped[float | None]
+    risk_tier: Mapped[RiskTier | None]
 
 
 class Transfer(Base):
@@ -143,6 +147,23 @@ class Label(Base):
     parcel_id: Mapped[int] = mapped_column(ForeignKey("parcels.id"), primary_key=True)
     disputed: Mapped[bool]  # the noisy training label; the true outcome on gold parcels
     is_gold: Mapped[bool]  # held out for the final metrics only
+
+
+class RiskScore(Base):
+    """One prediction of the risk model, logged with the model's version and a hash of its input (FR-6, NFR-6)."""
+
+    __tablename__ = "risk_scores"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    parcel_id: Mapped[int] = mapped_column(ForeignKey("parcels.id"), index=True)
+    model_version: Mapped[str] = mapped_column(String(20))
+    input_hash: Mapped[str] = mapped_column(String(64))  # SHA-256 of the bundle the model read
+    probability: Mapped[float | None]  # null when the model abstained
+    tier: Mapped[RiskTier]
+    abstained: Mapped[bool]
+    reasons: Mapped[list[dict]] = mapped_column(JSONB)  # the five biggest SHAP contributions as sentences
+    completeness: Mapped[float]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class IdempotencyKey(Base):
