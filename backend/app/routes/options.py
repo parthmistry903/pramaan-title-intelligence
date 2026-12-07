@@ -74,15 +74,7 @@ def issue(body: IssueIn, db: DB, user: Trader, idempotency_key: KeyHeader) -> Op
         quote = None
     if quote is None or quote.holder_id != user.id:
         raise HTTPException(404, "No finished quote of yours with this ID: price the parcel again")
-    premium = round(Decimal(quote.lattice_inr), 2)
-    if premium >= quote.strike_inr:  # the bayana counts toward the price, so it must be less than it
-        raise HTTPException(
-            422, f"At this strike the bayana (₹{premium:,}) would exceed the price: choose a higher one"
-        )
-    if premium < MIN_PREMIUM * quote.strike_inr:
-        raise HTTPException(
-            422, f"At this strike the option is worth almost nothing (₹{premium:,}): choose a lower one"
-        )
+    premium = premium_for(quote)
     option = Option(
         kind="SINGLE",
         parcel_ids=[quote.parcel_id],
@@ -102,6 +94,21 @@ def issue(body: IssueIn, db: DB, user: Trader, idempotency_key: KeyHeader) -> Op
     idempotency.remember(db, idempotency_key, result.model_dump(mode="json"))
     db.commit()
     return result
+
+
+def premium_for(quote: Quote) -> Decimal:
+    """The bayana an option issued from this quote costs: its lattice price to the paisa, if that is a real price at
+    this strike (422 otherwise). The snapshot recorder (data/snapshot.py) asks the same question of every quote."""
+    premium = round(Decimal(quote.lattice_inr), 2)
+    if premium >= quote.strike_inr:  # the bayana counts toward the price, so it must be less than it
+        raise HTTPException(
+            422, f"At this strike the bayana (₹{premium:,}) would exceed the price: choose a higher one"
+        )
+    if premium < MIN_PREMIUM * quote.strike_inr:
+        raise HTTPException(
+            422, f"At this strike the option is worth almost nothing (₹{premium:,}): choose a lower one"
+        )
+    return premium
 
 
 @router.get("")

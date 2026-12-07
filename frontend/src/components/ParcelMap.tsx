@@ -16,6 +16,7 @@ import {
 import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from "react";
 import { TIER_LABEL } from "@/components/SeverityChip";
 import { api, type MapParcel, type RiskTier } from "@/lib/api";
+import { SNAPSHOT } from "@/lib/snapshot";
 import styles from "./ParcelMap.module.css";
 
 // MapLibre looks for its web worker next to its own script, which bundling moves; point it at the bundled copy
@@ -172,6 +173,7 @@ export function ParcelMap({ selectedId, trayIds, focus, onPick }: Props) {
                 Restricted zone
               </li>
             </ul>
+            {SNAPSHOT && <p className={styles.hint}>Bright parcels have a recorded dossier.</p>}
             <p className={`${styles.hint} ${styles.mouse}`}>
               Click a parcel for its summary; shift-click to select several.
             </p>
@@ -256,7 +258,8 @@ function addOverlays(map: MapLibreMap, sources: Sources, selectedId: number | nu
       type: "fill",
       source: "parcels",
       minzoom: PARCEL_ZOOM,
-      paint: { "fill-color": fill, "fill-opacity": 0.5 },
+      // The snapshot site (P9) fades the parcels whose dossier was not recorded
+      paint: { "fill-color": fill, "fill-opacity": SNAPSHOT ? ["case", ["get", "recorded"], 0.6, 0.12] : 0.5 },
     },
     {
       id: "parcels-line",

@@ -703,6 +703,66 @@ a {
   }
 }
 
+/* ---------- The snapshot site's banner (P9): one line above every page; the map subtracts its height ---------- */
+body:has(.snapshot-banner) {
+  --banner: 2.5rem;
+}
+
+.snapshot-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  height: var(--banner);
+  padding: 0 1rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.snapshot-pill {
+  flex: none;
+  padding: 0.05rem 0.6rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* The sentence needs room: on phones the pill and the two links say enough */
+.snapshot-banner p {
+  display: none;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.snapshot-banner a {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.snapshot-links {
+  display: flex;
+  gap: 1rem;
+  flex: none;
+  margin-left: auto;
+}
+
+@media (min-width: 640px) {
+  .snapshot-banner p {
+    display: block;
+  }
+}
+
+@media print {
+  .snapshot-banner {
+    display: none;
+  }
+}
+
 /* ---------- Print: any page on plain paper, in the light theme's colours (the evidence report is made for it, FR-11).
    The disclaimer footer prints with every page (§17). ---------- */
 @media print {

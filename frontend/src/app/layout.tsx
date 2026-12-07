@@ -4,6 +4,8 @@ import type { ReactNode } from "react";
 import { Mona_Sans } from "next/font/google";
 import { cookies } from "next/headers";
 import { Nav } from "@/components/Nav";
+import { SnapshotBanner } from "@/components/SnapshotBanner";
+import { SNAPSHOT } from "@/lib/snapshot";
 import "./globals.css";
 
 // Self-hosted by next/font at build time, so the browser never calls Google (and the CSP needs no font host)
@@ -37,12 +39,22 @@ const DISCLAIMERS = [
   ],
 ];
 
+// The snapshot site is static: its pages are built once, so the theme cookie is read in the browser before the first
+// paint instead (ThemeToggle writes it)
+const SNAPSHOT_THEME = `if (document.cookie.includes("theme=light")) document.documentElement.dataset.theme = "light";`;
+
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const theme = (await cookies()).get("theme")?.value === "light" ? "light" : "dark";
+  const theme = !SNAPSHOT && (await cookies()).get("theme")?.value === "light" ? "light" : "dark";
 
   return (
-    <html lang="en" data-theme={theme} className={sans.variable}>
+    <html lang="en" data-theme={theme} className={sans.variable} suppressHydrationWarning={SNAPSHOT}>
+      {SNAPSHOT && (
+        <head>
+          <script dangerouslySetInnerHTML={{ __html: SNAPSHOT_THEME }} />
+        </head>
+      )}
       <body>
+        {SNAPSHOT && <SnapshotBanner />}
         <Nav />
         {children}
         <footer className="disclaimer">

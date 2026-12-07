@@ -1,0 +1,221 @@
+/* Under the hood (P9): the hero, the video, the architecture, the proof tiles, the snapshot table and the commands. */
+
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  align-content: start;
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+}
+
+.intro {
+  display: grid;
+  gap: 0.9rem;
+  padding: 1.5rem 1.25rem;
+}
+
+.kicker {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.intro h1 {
+  max-width: 34rem;
+  font-size: clamp(1.75rem, 3.6vw, 2.5rem);
+}
+
+.lede {
+  max-width: 46rem;
+  font-size: 1.0625rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.section {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+  padding: 1.25rem;
+}
+
+.sectionLede {
+  max-width: 46rem;
+  margin-top: 0.35rem;
+  color: var(--text-muted);
+}
+
+.video {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: #000;
+}
+
+/* ---------- Architecture: a wide drawing that scrolls sideways on phones rather than shrinking past legibility ---------- */
+.diagram {
+  overflow-x: auto;
+}
+
+.svg {
+  display: block;
+  width: 100%;
+  min-width: 600px;
+  height: auto;
+}
+
+.box {
+  fill: var(--surface-raised);
+  stroke: var(--border-strong);
+}
+
+.boxTitle {
+  fill: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.boxSub,
+.arrowLabel {
+  fill: var(--text-muted);
+  font-size: 12px;
+}
+
+.arrow {
+  stroke: var(--text-muted);
+  stroke-width: 1.5;
+}
+
+.head {
+  fill: var(--text-muted);
+}
+
+.ideas {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding-left: 1.1rem;
+  color: var(--text-muted);
+}
+
+.ideas strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* ---------- Proof tiles ---------- */
+.proofWrap {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.proof {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.tile {
+  display: grid;
+  align-content: start;
+  gap: 0.35rem;
+  padding: 1rem 1.1rem;
+}
+
+.tile dt {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.tile dd {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+}
+
+.value {
+  font-size: 2rem;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.how {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+/* ---------- The snapshot table and the commands ---------- */
+.tableWrap {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  min-width: 36rem;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.table th,
+.table td {
+  padding: 0.6rem 0.75rem 0.6rem 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.table thead th {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.table tbody th {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.code {
+  margin: 0;
+  padding: 1rem 1.1rem;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  font-size: 0.875rem;
+  line-height: 1.7;
+}
+
+@media (min-width: 640px) {
+  .proof {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .proof {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .intro,
+  .section {
+    padding: 1.75rem;
+  }
+}

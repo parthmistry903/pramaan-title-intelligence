@@ -6,8 +6,10 @@ import Link from "next/link";
 import { type FormEvent, useState } from "react";
 import { mutate } from "swr";
 import { Icon } from "@/components/Icon";
+import { ExpirySelect, StrikeSelect } from "@/components/RecordedTerms";
 import { api, waitForJob, type OptionDetail, type Parcel, type Quote } from "@/lib/api";
 import { day, FLAGS, isoDay, percent, rupees, rupeesShort } from "@/lib/format";
+import { RECORDED, SNAPSHOT } from "@/lib/snapshot";
 import styles from "./dossier.module.css";
 
 const MONTHS = 6; // an option's default life (ARCHITECTURE §9)
@@ -17,7 +19,7 @@ const WHOLE = new Intl.NumberFormat("en-IN");
 export function PriceSection({ parcel }: { parcel: Parcel }) {
   const value = Number(parcel.value_inr);
   const [strike, setStrike] = useState(String(Math.round(value)));
-  const [expiry, setExpiry] = useState(() => isoDay(MONTHS, 0));
+  const [expiry, setExpiry] = useState(() => (SNAPSHOT ? RECORDED.terms[1].expiry : isoDay(MONTHS, 0)));
   const [busy, setBusy] = useState("");
   const [problem, setProblem] = useState("");
   const [quote, setQuote] = useState<{ id: string; price: Quote } | null>(null);
@@ -77,34 +79,44 @@ export function PriceSection({ parcel }: { parcel: Parcel }) {
           <form className={styles.priceForm} onSubmit={price}>
             <div className="field">
               <label htmlFor="strike">Strike: the agreed price (₹)</label>
-              <input
-                id="strike"
-                className="input mono"
-                type="number"
-                inputMode="numeric"
-                required
-                step={1}
-                min={Math.ceil(value / 2)}
-                max={Math.floor(value * 2)}
-                value={strike}
-                onChange={(event) => setStrike(event.target.value)}
-              />
+              {SNAPSHOT ? (
+                <StrikeSelect id="strike" value={strike} onChange={setStrike} worth={value} />
+              ) : (
+                <input
+                  id="strike"
+                  className="input mono"
+                  type="number"
+                  inputMode="numeric"
+                  required
+                  step={1}
+                  min={Math.ceil(value / 2)}
+                  max={Math.floor(value * 2)}
+                  value={strike}
+                  onChange={(event) => setStrike(event.target.value)}
+                />
+              )}
               <p className={styles.hint}>
-                {rupees(strike || 0)} · from half to twice the {rupeesShort(value)} value
+                {SNAPSHOT
+                  ? "The strikes this snapshot priced; live, any from half to twice the value"
+                  : `${rupees(strike || 0)} · from half to twice the ${rupeesShort(value)} value`}
               </p>
             </div>
             <div className="field">
               <label htmlFor="expiry">Last day to buy</label>
-              <input
-                id="expiry"
-                className="input"
-                type="date"
-                required
-                min={isoDay(0, 1)}
-                max={isoDay(0, 730)}
-                value={expiry}
-                onChange={(event) => setExpiry(event.target.value)}
-              />
+              {SNAPSHOT ? (
+                <ExpirySelect id="expiry" value={expiry} onChange={setExpiry} />
+              ) : (
+                <input
+                  id="expiry"
+                  className="input"
+                  type="date"
+                  required
+                  min={isoDay(0, 1)}
+                  max={isoDay(0, 730)}
+                  value={expiry}
+                  onChange={(event) => setExpiry(event.target.value)}
+                />
+              )}
               <p className={styles.hint}>Up to two years away</p>
             </div>
             <button type="submit" className="btn" disabled={busy !== ""}>

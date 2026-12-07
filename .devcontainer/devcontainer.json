@@ -1,0 +1,15 @@
+// GitHub Codespaces (P9): the whole live stack in the visitor's own GitHub account, on Codespaces' free monthly hours.
+// Docker runs inside the codespace; `make up` builds the six services, seeds 10,000 parcels, trains the model and
+// scores them (a few minutes the first time), then port 3000 opens in the browser. Demo password: pramaan-demo.
+{
+  "name": "Pramaan",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
+  },
+  // Four cores build the images and train the model in a few minutes; two would take about twice as long
+  "hostRequirements": { "cpus": 4, "memory": "8gb" },
+  "postStartCommand": "make up",
+  "forwardPorts": [3000],
+  "portsAttributes": { "3000": { "label": "Pramaan", "onAutoForward": "openBrowser" } }
+}

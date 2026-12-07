@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "build:snapshot": "NEXT_PUBLIC_SNAPSHOT=1 next build"
   },
   "dependencies": {
     "maplibre-gl": "6.21.0",

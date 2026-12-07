@@ -8,6 +8,7 @@ import { ParcelMap } from "@/components/ParcelMap";
 import { RiskChip } from "@/components/SeverityChip";
 import { useApi, useMe, type MapParcel, type Parcel, type SearchHit } from "@/lib/api";
 import { percent, rupees, sqm } from "@/lib/format";
+import { CODESPACES, SNAPSHOT } from "@/lib/snapshot";
 import styles from "./map.module.css";
 
 type Picked = Pick<MapParcel, "id" | "village" | "survey_no">;
@@ -111,7 +112,11 @@ function Search({ onFound }: { onFound: (hit: SearchHit) => void }) {
           ) : !hits ? (
             <p className={styles.note}>Searching…</p>
           ) : hits.length === 0 ? (
-            <p className={styles.note}>No parcel matches “{q}”.</p>
+            <p className={styles.note}>
+              {SNAPSHOT
+                ? `No recorded parcel matches “${q}”. Every village has some: try its name.`
+                : `No parcel matches “${q}”.`}
+            </p>
           ) : (
             <ul aria-label="Parcels found">
               {hits.map((hit) => (
@@ -182,7 +187,16 @@ function ParcelPanel({ id, inTray, onToggle, onClose }: PanelProps) {
       <button type="button" className={`icon-btn ${styles.close}`} onClick={onClose} aria-label="Close the summary">
         <Icon name="close" />
       </button>
-      {error ? (
+      {SNAPSHOT && error?.status === 404 ? (
+        // The snapshot recorded only some dossiers: a pointer to the rest, not an error
+        <div className={styles.problem}>
+          <p>{error.message}</p>
+          <a href={CODESPACES} className="btn">
+            Run it live
+            <Icon name="arrowRight" />
+          </a>
+        </div>
+      ) : error ? (
         <div role="alert" className={styles.problem}>
           <p className="error">
             <Icon name="alert" size={16} />

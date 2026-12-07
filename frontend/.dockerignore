@@ -1,5 +1,8 @@
 node_modules
 .next
+out
 playwright-report
 test-results
 e2e/.auth
+# the snapshot site's recorded data and video (P9): the live images never serve them
+public/snapshot

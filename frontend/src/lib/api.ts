@@ -2,6 +2,7 @@
 // (FR-12, §11).
 import type { Polygon } from "geojson"; // GeoJSON's types, installed with maplibre-gl
 import useSWR, { type SWRConfiguration } from "swr";
+import { SNAPSHOT, snapshotFetch } from "@/lib/snapshot";
 
 export type Role = "ANALYST" | "DEVELOPER" | "BUYER" | "ADMIN";
 export type User = { id: number; email: string; name: string; role: Role };
@@ -23,10 +24,9 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
 export async function request(path: string, init?: RequestInit): Promise<Response> {
   let response: Response;
   try {
-    response = await fetch(`/api/v1${path}`, {
-      ...init,
-      headers: { "Content-Type": "application/json", ...init?.headers },
-    });
+    const options = { ...init, headers: { "Content-Type": "application/json", ...init?.headers } };
+    // The snapshot site (P9) has no API: the recorded answers stand in for it
+    response = SNAPSHOT ? await snapshotFetch(path, options) : await fetch(`/api/v1${path}`, options);
   } catch {
     throw new ApiError(0, "Cannot reach Pramaan. Check your connection and try again.");
   }

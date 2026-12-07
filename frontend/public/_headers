@@ -1,0 +1,14 @@
+# Response headers for the snapshot site on Cloudflare Pages (P9); the live app sets its own in next.config.ts and
+# proxy.ts. A static export inlines its page data as scripts, so scripts allow 'unsafe-inline' here; the site holds no
+# session, secret or personal data. The map reads OpenFreeMap; the Under the hood page shows GitHub's CI badge.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://github.com; font-src 'self'; connect-src 'self' https://tiles.openfreemap.org; worker-src 'self' blob:; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Strict-Transport-Security: max-age=63072000; includeSubDomains
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Cross-Origin-Opener-Policy: same-origin
+
+# Next.js names these files by their content, so they never change: browsers may keep them for a year
+/_next/static/*
+  Cache-Control: public, max-age=31536000, immutable

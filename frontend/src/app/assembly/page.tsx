@@ -7,9 +7,11 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState, type CSSProperties, type FormEvent } from "react";
 import useSWR from "swr";
 import { Icon } from "@/components/Icon";
+import { ExpirySelect } from "@/components/RecordedTerms";
 import { RiskChip } from "@/components/SeverityChip";
 import { api, waitForJob, type ApiError, type Assembly, type BasketQuote, type HoldoutReason } from "@/lib/api";
 import { count, day, isoDay, percent, rupees, sqm } from "@/lib/format";
+import { RECORDED, SNAPSHOT } from "@/lib/snapshot";
 import styles from "./assembly.module.css";
 
 const REASON: Record<HoldoutReason, string> = {
@@ -75,6 +77,12 @@ function Site() {
             Open the map
             <Icon name="arrowRight" size={16} />
           </Link>
+          {SNAPSHOT && RECORDED.site.length > 0 && (
+            <Link href={`/assembly?ids=${RECORDED.site.join(",")}`} className="btn btn-primary">
+              Open the recorded site: five parcels in Jejuri
+              <Icon name="arrowRight" size={16} />
+            </Link>
+          )}
         </section>
       ) : error ? (
         <div role="alert" className={`panel ${styles.problem}`}>
@@ -228,7 +236,7 @@ function Parcels({ site, onRemove }: { site: Assembly; onRemove: ((id: number) =
 
 function Quote({ site }: { site: Assembly }) {
   const [share, setShare] = useState(80);
-  const [expiry, setExpiry] = useState(() => isoDay(MONTHS, 0));
+  const [expiry, setExpiry] = useState(() => (SNAPSHOT ? RECORDED.terms[1].expiry : isoDay(MONTHS, 0)));
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const [quote, setQuote] = useState<BasketQuote | null>(null);
@@ -286,16 +294,20 @@ function Quote({ site }: { site: Assembly }) {
             </div>
             <div className="field">
               <label htmlFor="site-expiry">Last day to buy</label>
-              <input
-                id="site-expiry"
-                className="input"
-                type="date"
-                required
-                min={isoDay(0, 1)}
-                max={isoDay(0, 730)}
-                value={expiry}
-                onChange={(event) => setExpiry(event.target.value)}
-              />
+              {SNAPSHOT ? (
+                <ExpirySelect id="site-expiry" value={expiry} onChange={setExpiry} />
+              ) : (
+                <input
+                  id="site-expiry"
+                  className="input"
+                  type="date"
+                  required
+                  min={isoDay(0, 1)}
+                  max={isoDay(0, 730)}
+                  value={expiry}
+                  onChange={(event) => setExpiry(event.target.value)}
+                />
+              )}
             </div>
             <button type="submit" className="btn btn-primary" disabled={busy}>
               {busy ? "Pricing…" : quote ? "Price again" : "Price the site"}

@@ -9,6 +9,7 @@ import { Logo } from "@/components/Logo";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { api, useMe, type Role } from "@/lib/api";
 import { ROLES } from "@/lib/roles";
+import { SNAPSHOT } from "@/lib/snapshot";
 
 // Every screen and the roles that may open it (no `roles` = everyone), as ARCHITECTURE §12 lists them
 const LINKS: { href: string; label: string; icon: IconName; roles?: Role[] }[] = [
@@ -18,6 +19,8 @@ const LINKS: { href: string; label: string; icon: IconName; roles?: Role[] }[] =
   { href: "/options", label: "Options", icon: "wallet", roles: ["BUYER", "DEVELOPER", "ADMIN"] },
   { href: "/assembly", label: "Assembly", icon: "layers", roles: ["DEVELOPER", "ADMIN"] },
   { href: "/admin", label: "Admin", icon: "admin", roles: ["ADMIN"] },
+  // The snapshot site's page about the live system behind it (P9)
+  ...(SNAPSHOT ? [{ href: "/under-the-hood", label: "Under the hood", icon: "cpu" as const }] : []),
 ];
 
 export function Nav() {
