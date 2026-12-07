@@ -74,6 +74,8 @@ def test_retrain_trains_a_model_and_scores_every_parcel_on_the_worker(client, be
         parcels = db.scalar(select(func.count()).select_from(Parcel))
     assert job["status"] == "SUCCESS" and job["result"]["scored"] == parcels
     assert job["result"]["model_version"] == stats(client, bearer)["model_version"]  # same records: same version
+    again = client.post("/api/v1/admin/retrain", headers=bearer("admin"))  # the public admin cannot keep it busy
+    assert again.status_code == 429 and 0 < int(again.headers["retry-after"]) <= admin.RETRAIN_EVERY
 
 
 def test_users_lists_everyone_with_their_role(client, bearer):

@@ -288,7 +288,7 @@ function Ledger({ option, quote }: { option: OptionDetail; quote: Quote }) {
       {transactions.size === 0 ? (
         <p className="muted">No money has moved yet: paying the bayana is the first entry.</p>
       ) : (
-        <div className={styles.tableWrap}>
+        <div className={styles.tableWrap} tabIndex={0} role="region" aria-label="Ledger legs">
           <table className={styles.table}>
             <thead>
               <tr>

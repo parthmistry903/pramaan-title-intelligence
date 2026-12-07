@@ -98,7 +98,9 @@ export function ChainGraph({ chain, flags }: { chain: Chain; flags: Flag[] }) {
           {deeds.map((deed, i) => {
             const cx = x(i) + COL + GAP / 2;
             const severity = worst(deed.registration_no);
-            const label = `${title(deed.kind)} on ${day(deed.deed_date)}, ${deed.registration_no}${flagNote(severity)}`;
+            // Spoken name: the words on screen first (WCAG 2.5.3, so a speech user can say what they see), then details
+            const shown = [deed.kind, day(deed.deed_date), severity && SEVERITY_LABEL[severity]];
+            const label = `${shown[0]}, ${shown[1]}${flagNote(severity)}: ${title(deed.kind)} deed ${deed.registration_no}`;
             return (
               <g
                 key={deed.registration_no}
@@ -119,14 +121,14 @@ export function ChainGraph({ chain, flags }: { chain: Chain; flags: Flag[] }) {
                 />
                 <rect className={styles.deed} x={cx - 46} y={MID - 22} width={92} height={44} rx={10} />
                 <text className={styles.kind} x={cx} y={MID - 6} textAnchor="middle">
-                  {deed.kind}
-                </text>
+                  {shown[0]}
+                </text>{" "}
                 <text className={styles.date} x={cx} y={MID + 11} textAnchor="middle">
-                  {day(deed.deed_date)}
-                </text>
+                  {shown[1]}
+                </text>{" "}
                 {severity && (
                   <text className={styles.severity} x={cx} y={MID + 40} textAnchor="middle">
-                    {SEVERITY_LABEL[severity]}
+                    {shown[2]}
                   </text>
                 )}
               </g>
@@ -143,13 +145,18 @@ export function ChainGraph({ chain, flags }: { chain: Chain; flags: Flag[] }) {
               const severity = worst(charge.reference_no);
               const [left, top] = [x(col) + 1, loansTop + k * LOAN];
               const state = charge.released_on ? "released" : "still active";
+              const shown = [
+                `${charge.source} · ${rupeesShort(charge.amount_inr)}`,
+                `${year(charge.created_on)}–${charge.released_on ? year(charge.released_on) : "active"}`,
+                severity && SEVERITY_LABEL[severity],
+              ];
               return (
                 <g
                   key={charge.reference_no}
                   className={styles.item}
                   tabIndex={0}
                   role="button"
-                  aria-label={`${charge.source} loan of ${rupees(charge.amount_inr)}, ${state}${flagNote(severity)}`}
+                  aria-label={`${shown[0]}, ${shown[1]}${flagNote(severity)}: a loan of ${rupees(charge.amount_inr)}, ${state}`}
                   style={sev(severity)}
                   {...select({ kind: "loan", index: i })}
                 >
@@ -162,14 +169,14 @@ export function ChainGraph({ chain, flags }: { chain: Chain; flags: Flag[] }) {
                     rx={7}
                   />
                   <text className={styles.loanTitle} x={left + 10} y={top + 15}>
-                    {charge.source} · {rupeesShort(charge.amount_inr)}
-                  </text>
+                    {shown[0]}
+                  </text>{" "}
                   <text className={styles.date} x={left + 10} y={top + 30}>
-                    {year(charge.created_on)}–{charge.released_on ? year(charge.released_on) : "active"}
-                  </text>
+                    {shown[1]}
+                  </text>{" "}
                   {severity && (
                     <text className={styles.severity} x={left + COL - 12} y={top + 30} textAnchor="end">
-                      {SEVERITY_LABEL[severity]}
+                      {shown[2]}
                     </text>
                   )}
                 </g>

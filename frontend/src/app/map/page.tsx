@@ -61,10 +61,12 @@ function Search({ onFound }: { onFound: (hit: SearchHit) => void }) {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const q = query.trim();
+  const key = q ? `/parcels/search?q=${encodeURIComponent(q)}` : null;
   // keepPreviousData: the last hits stay listed while the next keystroke's answer loads
-  const { data: hits, error } = useApi<SearchHit[]>(q ? `/parcels/search?q=${encodeURIComponent(q)}` : null, {
-    keepPreviousData: true,
-  });
+  const { data: hits, error } = useApi<SearchHit[]>(key, { keepPreviousData: true });
+  // The same request (SWR sends it once), without the last hits: undefined until this query's own answer arrives, so
+  // Enter can never pick a hit of the previous query
+  const { data: current } = useApi<SearchHit[]>(key);
 
   function choose(hit: SearchHit) {
     setOpen(false);
@@ -76,8 +78,8 @@ function Search({ onFound }: { onFound: (hit: SearchHit) => void }) {
       role="search"
       className={`panel ${styles.search}`}
       onSubmit={(event) => {
-        event.preventDefault(); // Enter picks the first hit
-        if (hits?.[0]) choose(hits[0]);
+        event.preventDefault(); // Enter picks the first hit of this query (nothing while it is still loading)
+        if (current?.[0]) choose(current[0]);
       }}
       onFocus={() => setOpen(true)}
       onBlur={(event) => {

@@ -1,4 +1,5 @@
-"""Auth API: login, me, logout, 401, 403 by role, 429 on the rate limit, and health (FR-12, NFR-8, NFR-9)."""
+"""Auth API: login, me, logout, 401, 403 by role, 429 on the rate limits, no traceback in an error, and health (FR-12,
+NFR-8, NFR-9)."""
 
 import time
 from datetime import UTC, datetime, timedelta
@@ -6,12 +7,13 @@ from datetime import UTC, datetime, timedelta
 import jwt
 import pytest
 from fastapi import Depends
+from fastapi.testclient import TestClient
 
 from app.config import JWT_SECRET
 from app.data.seed import DEMO_PASSWORD, DEMO_USERS
 from app.main import app
 from app.models import Role
-from app.security import LOGIN_LIMIT, require_roles
+from app.security import LOGIN_LIMIT, WRITE_LIMIT, require_roles
 
 ANALYST = "analyst@pramaan.demo"
 
@@ -24,6 +26,11 @@ def login(client, email=ANALYST, password=DEMO_PASSWORD):
 @app.get("/api/v1/test/admin-only", dependencies=[Depends(require_roles(Role.ADMIN))])
 def admin_only() -> dict:
     return {"ok": True}
+
+
+@app.get("/api/v1/test/crash")
+def crash() -> dict:
+    raise RuntimeError("connection string postgresql://pramaan:secret@db")  # what a stack trace could leak
 
 
 def test_login_sets_a_safe_session_cookie_and_me_returns_the_user(client):
@@ -112,6 +119,21 @@ def test_login_rate_limit_returns_429(client, monkeypatch):
     response = login(client)  # even the right password is refused until the window ends
     assert response.status_code == 429
     assert response.headers["retry-after"] == "60"
+
+
+def test_writes_are_limited_per_client_and_reads_are_not(client, monkeypatch):
+    monkeypatch.setattr(time, "time", lambda: 1_800_000_000.0)
+    for _ in range(WRITE_LIMIT):
+        assert client.post("/api/v1/auth/logout").status_code == 204  # the cheapest write: needs no session
+    refused = client.post("/api/v1/auth/logout")
+    assert refused.status_code == 429 and refused.headers["retry-after"] == "60"
+    assert client.get("/api/v1/health").status_code == 200
+
+
+def test_an_unexpected_error_answers_500_without_its_traceback():
+    with TestClient(app, raise_server_exceptions=False) as client:
+        response = client.get("/api/v1/test/crash")
+    assert response.status_code == 500 and response.text == "Internal Server Error"
 
 
 def test_health_reports_database_and_redis(client):

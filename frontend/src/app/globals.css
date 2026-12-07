@@ -580,8 +580,14 @@ a {
 }
 
 @media (max-width: 639px) {
+  /* Hidden from sight only: it stays the account button's name for screen readers */
   .user-name {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .user-button {
     padding: 0.3rem;

@@ -4,6 +4,7 @@
 // that explains it. Then they issue an option from the quote; its bayana is paid into escrow on the Options page.
 import Link from "next/link";
 import { type FormEvent, useState } from "react";
+import { mutate } from "swr";
 import { Icon } from "@/components/Icon";
 import { api, waitForJob, type OptionDetail, type Parcel, type Quote } from "@/lib/api";
 import { day, FLAGS, isoDay, percent, rupees, rupeesShort } from "@/lib/format";
@@ -47,6 +48,8 @@ export function PriceSection({ parcel }: { parcel: Parcel }) {
       const body = JSON.stringify({ quote_id: quoteId });
       setIssued(await api<OptionDetail>("/options", { method: "POST", headers, body }));
       setQuote(null);
+      // The wallet SWR may hold from another page is now out of date: refetch it, even if it was read a moment ago
+      void mutate("/options");
     } catch (error) {
       setProblem((error as Error).message);
     } finally {

@@ -1,5 +1,6 @@
-"""Passwords, the JWT session (cookie or Bearer), role checks and the login rate limit (FR-12, NFR-8)."""
+"""Passwords, the JWT session (cookie or Bearer), role checks and the rate limits (FR-12, NFR-8)."""
 
+import asyncio
 import time
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
@@ -17,6 +18,9 @@ from app.models import Role, User
 COOKIE_NAME = "pramaan_session"
 SESSION_SECONDS = 8 * 3600  # one working day; the cookie and the token expire together (NFR-8)
 LOGIN_LIMIT = 10  # login attempts per IP per minute: slows password guessing, never bothers a person
+# Requests that change something (anything but GET) per IP per minute. The demo accounts are public, so this bounds how
+# fast one client can add records or queue jobs; a person clicking through the app makes a few a minute
+WRITE_LIMIT = 120
 
 # Login checks unknown emails against this hash too, so a wrong email and a wrong password take
 # the same time and the response time cannot reveal which accounts exist.
@@ -79,11 +83,22 @@ def require_roles(*roles: Role):
     return check
 
 
-def limit_login_attempts(request: Request) -> None:
-    """Fixed-window rate limit in Redis: at most LOGIN_LIMIT attempts per client IP per minute (NFR-8)."""
+def rate_limit(name: str, request: Request, limit: int, message: str) -> None:
+    """Fixed-window rate limit in Redis: at most `limit` requests per client IP per minute, else 429 (NFR-8)."""
     now = int(time.time())
-    key = f"ratelimit:login:{request.client.host if request.client else 'unknown'}:{now // 60}"
+    key = f"ratelimit:{name}:{request.client.host if request.client else 'unknown'}:{now // 60}"
     count, _ = redis_client.pipeline().incr(key).expire(key, 60).execute()
-    if count > LOGIN_LIMIT:
-        retry_after = str(60 - now % 60)  # seconds until the next window starts
-        raise HTTPException(429, "Too many sign-in attempts. Try again in a minute.", {"Retry-After": retry_after})
+    if count > limit:
+        raise HTTPException(429, message, {"Retry-After": str(60 - now % 60)})  # seconds until the next window
+
+
+def limit_login_attempts(request: Request) -> None:
+    rate_limit("login", request, LOGIN_LIMIT, "Too many sign-in attempts. Try again in a minute.")
+
+
+async def limit_writes(request: Request) -> None:
+    """Every route's dependency (main.py): a request that changes something counts against WRITE_LIMIT. Async, so a read
+    costs nothing (a sync dependency would take a thread-pool trip on every request); the Redis call runs off the loop."""
+    if request.method != "GET":
+        message = "Too many changes in a minute. Try again shortly."
+        await asyncio.to_thread(rate_limit, "write", request, WRITE_LIMIT, message)

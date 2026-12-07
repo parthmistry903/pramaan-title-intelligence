@@ -6,12 +6,13 @@ import json
 import logging
 import time
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
 from app.db import engine, redis_client
 from app.routes import admin, assembly, auth, jobs, model, options, parcels
+from app.security import limit_writes
 
 
 class JsonFormatter(logging.Formatter):
@@ -33,9 +34,16 @@ logging.getLogger("uvicorn").handlers = [handler]  # uvicorn's own startup and e
 log = logging.getLogger("pramaan.api")
 HEALTH = "/api/v1/health"
 
-# Docs live under /api/v1 so the browser reaches them through web's same-origin proxy, like everything else
+# Docs live under /api/v1 so the browser reaches them through web's same-origin proxy, like everything else. Every
+# route counts writes per client (security.limit_writes); reads are cheap and change nothing, so they are not limited.
+# Unhandled errors answer a bare "Internal Server Error": the traceback goes to the log, never to the client.
 app = FastAPI(
-    title="Pramaan API", version="1.1", docs_url="/api/v1/docs", openapi_url="/api/v1/openapi.json", redoc_url=None
+    title="Pramaan API",
+    version="1.1",
+    docs_url="/api/v1/docs",
+    openapi_url="/api/v1/openapi.json",
+    redoc_url=None,
+    dependencies=[Depends(limit_writes)],
 )
 
 

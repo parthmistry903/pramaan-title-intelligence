@@ -136,7 +136,7 @@ export default function AdminPage() {
 
       <section className={`panel ${styles.section} rise`} aria-labelledby="users-title">
         <h2 id="users-title">Users</h2>
-        <div className={styles.tableWrap}>
+        <div className={styles.tableWrap} tabIndex={0} role="region" aria-labelledby="users-title">
           <table className={styles.table}>
             <thead>
               <tr>
@@ -219,7 +219,7 @@ function DriftChart({ drift }: { drift: NonNullable<AdminStats["drift"]> }) {
         </figcaption>
         <details className={styles.numbers}>
           <summary>Show the numbers</summary>
-          <div className={styles.tableWrap}>
+          <div className={styles.tableWrap} tabIndex={0} role="region" aria-label="Score drift: the numbers">
             <table className={styles.table}>
               <thead>
                 <tr>
@@ -274,7 +274,8 @@ function Retrain({ onDone }: { onDone: () => void }) {
           <h2 id="retrain-title">Retrain the model</h2>
           <p className={styles.lede}>
             Trains a new model from the labelled records on the worker, then scores every parcel with it: about half a
-            minute, and one new row per parcel in the prediction log. The same records give the same model version.
+            minute, and one new row per parcel in the prediction log. The same records give the same model version. The
+            demo allows one retrain every 10 minutes.
           </p>
         </div>
         <button type="button" className="btn" onClick={retrain} disabled={busy}>

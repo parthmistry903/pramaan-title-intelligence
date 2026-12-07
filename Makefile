@@ -34,8 +34,9 @@ e2e: ## Playwright browser tests, run on this machine against the running stack
 	docker compose exec redis sh -c 'redis-cli --scan --pattern "ratelimit:*" | xargs -r redis-cli del' > /dev/null
 	cd frontend && npx playwright test
 
-loadtest: ## k6 load test of the map's viewport API (NFR-1), from k6's image on the Compose network
+loadtest: ## k6 from its image on the Compose network: the map's viewport API at 100 users (NFR-1), then 50 clients paying one bayana at once (NFR-4, NFR-5)
 	docker run --rm -i --network pramaan_default grafana/k6:2.4.0 run - < loadtest/viewport.js
+	docker run --rm -i --network pramaan_default grafana/k6:2.4.0 run - < loadtest/ledger.js
 
 logs: ## follow the logs of every service
 	docker compose logs --follow --tail=100

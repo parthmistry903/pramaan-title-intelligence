@@ -127,7 +127,7 @@ export default function ReportPage() {
                   : `${percent(score.probability)} chance of a dispute (calibrated).`}
               </p>
               {score.reasons.length > 0 && (
-                <Table head={["The facts that moved the score most", "Push", "Records"]}>
+                <Table label="Dispute risk" head={["The facts that moved the score most", "Push", "Records"]}>
                   {score.reasons.map((reason) => (
                     <tr key={reason.feature}>
                       <td>{reason.text}</td>
@@ -153,7 +153,7 @@ export default function ReportPage() {
           {r.flags.length === 0 ? (
             <p className="muted">No flags: every chain rule passes and the records agree.</p>
           ) : (
-            <Table head={["Severity", "Finding", "Measured", "Records"]}>
+            <Table label="Findings" head={["Severity", "Finding", "Measured", "Records"]}>
               {r.flags.map((flag, i) => (
                 <tr key={i}>
                   <td>
@@ -173,7 +173,7 @@ export default function ReportPage() {
         </Part>
 
         <Part title="Title chain">
-          <Table head={["Date", "Deed", "From", "To", "Price", "SHA-256"]}>
+          <Table label="Title chain" head={["Date", "Deed", "From", "To", "Price", "SHA-256"]}>
             {[...r.transfers]
               .sort((a, b) => a.deed_date.localeCompare(b.deed_date))
               .map((deed) => (
@@ -194,7 +194,7 @@ export default function ReportPage() {
         </Part>
 
         <Part title="Mutations">
-          <Table head={["Deed", "Status", "Entered"]}>
+          <Table label="Mutations" head={["Deed", "Status", "Entered"]}>
             {r.mutations.map((mutation, i) => (
               <tr key={i}>
                 <td className="mono">{mutation.registration_no}</td>
@@ -209,7 +209,7 @@ export default function ReportPage() {
           {r.charges.length === 0 ? (
             <p className="muted">No loan recorded in the EC or CERSAI.</p>
           ) : (
-            <Table head={["Reference", "Registry", "Lender", "Amount", "Taken", "Released"]}>
+            <Table label="Loans" head={["Reference", "Registry", "Lender", "Amount", "Taken", "Released"]}>
               {r.charges.map((charge) => (
                 <tr key={charge.reference_no}>
                   <td className="mono">{charge.reference_no}</td>
@@ -226,7 +226,7 @@ export default function ReportPage() {
 
         {r.zone_overlaps.length > 0 && (
           <Part title="Restricted land">
-            <Table head={["Zone", "Kind", "Share of the parcel"]}>
+            <Table label="Restricted land" head={["Zone", "Kind", "Share of the parcel"]}>
               {r.zone_overlaps.map((zone) => (
                 <tr key={zone.zone_id}>
                   <td>
@@ -262,9 +262,10 @@ function Fact({ term, children }: { term: string; children: ReactNode }) {
   );
 }
 
-function Table({ head, children }: { head: string[]; children: ReactNode }) {
+/** A table that may scroll sideways on a phone: keyboard users can focus it to scroll (WCAG 2.1.1) */
+function Table({ label, head, children }: { label: string; head: string[]; children: ReactNode }) {
   return (
-    <div className={styles.tableWrap}>
+    <div className={styles.tableWrap} tabIndex={0} role="region" aria-label={label}>
       <table className={styles.table}>
         <thead>
           <tr>

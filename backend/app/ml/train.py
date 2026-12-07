@@ -23,7 +23,7 @@ from app.bundle import load_bundles
 from app.config import ARTIFACTS_DIR, AS_OF, SEED
 from app.data.generator import LABEL_NOISE  # the label source's documented error rate (§10)
 from app.db import SessionLocal
-from app.engines import features, risk
+from app.engines import features, risk, whatif
 from app.models import Label
 
 # Fixed hyper-parameters: the best of three common settings in 5-fold cross-validation on training parcels
@@ -40,6 +40,7 @@ PRECISION = 0.90  # recall is reported at this precision (§16)
 BINS = 15  # calibration bins, for the ECE and the reliability diagram
 COVERAGES = [1.0, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.65, 0.6, 0.55, 0.5]
 DRIFT_BINS = 10  # deciles of the training parcels' scores: the admin page measures drift against them (NFR-12)
+CURABLE = sorted({code for _, codes in whatif.CURES.values() for code in codes})  # the flags a cure resolves (§9)
 INTENDED_USE = (
     "Ranks land parcels by the chance that their title ends in a dispute, so an analyst knows which records to check "
     "first and a buyer knows when to bring in an advocate. Decision support for a person, never a title opinion."
@@ -112,12 +113,26 @@ def run(out: Path = ARTIFACTS_DIR) -> dict:
         "rule_checklist": scores(truth, checked.checklist.to_numpy(), probabilities=False),
     }
 
+    # The trees are not monotone (§9): resolving a flag can raise a parcel's score. Measured on every scored parcel a cure
+    # applies to, with all its cures done (each resolves its flags, as the what-if does), on scores rounded as served
+    curable = data[scored & (data[CURABLE] > 0).any(axis=1)]
+    before = np.round(risk.calibrate(margin(curable), model), 4)
+    after = np.round(risk.calibrate(margin(curable.assign(**dict.fromkeys(CURABLE, 0))), model), 4)
+    cures = {"parcels": len(curable), "lowered": int((after < before).sum()), "raised": int((after > before).sum())}
+    monotone = (
+        f"Not monotone: doing every cure that applies lowers the score of {cures['lowered']:,} of the "
+        f"{cures['parcels']:,} scored parcels with a curable flag, but raises it slightly on {cures['raised']:,} "
+        f"({cures['raised'] / max(cures['parcels'], 1):.1%}). The trees learned from noisy labels and are not forced to "
+        "treat every flag as risk; the what-if panel says so when it happens."
+    )
+
     card = {
         "model_version": version,
         "seed": SEED,
         "records_as_of": AS_OF.isoformat(),
         "intended_use": INTENDED_USE,
-        "limitations": LIMITATIONS,
+        "limitations": [*LIMITATIONS, monotone],
+        "cures": cures,
         "features": features.FEATURES,
         "params": PARAMS,
         "calibration": {"platt_slope": slope, "platt_intercept": intercept, "label_noise": LABEL_NOISE},

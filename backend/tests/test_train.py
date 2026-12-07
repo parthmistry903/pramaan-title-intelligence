@@ -1,6 +1,6 @@
 """ml/train.py: the same SEED gives the same model version, gold stays out of training, and the card holds every
-metric of §16 for the model and both baselines; the worker's retrain task trains and re-scores every parcel (FR-6,
-NFR-6)."""
+metric of §16 for the model and both baselines and how often a cure raises a score; the worker's retrain task trains
+and re-scores every parcel (FR-6, NFR-6)."""
 
 import json
 
@@ -32,6 +32,10 @@ def test_same_seed_same_version_and_a_complete_card(tmp_path):
     assert sum(b["count"] for b in card["reliability"]) == card["data"]["gold_scored"]
     assert card["coverage_curve"][0]["coverage"] == 1.0
     assert card["abstention"]["false_clear_abstaining"] <= card["abstention"]["false_clear_forced"]
+    # The card measures how often curing raises a score (the trees are not monotone) and says so in its limitations
+    cures = card["cures"]
+    assert cures["lowered"] + cures["raised"] <= cures["parcels"] <= card["data"]["parcels"]
+    assert card["limitations"][-1].startswith("Not monotone") and f"{cures['raised']:,}" in card["limitations"][-1]
 
 
 def test_retrain_trains_the_same_model_and_scores_every_parcel_again():

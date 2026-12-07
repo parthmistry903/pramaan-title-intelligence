@@ -1,0 +1,121 @@
+# The production stack on one server (NFR-11, C-5): `docker compose -f docker-compose.prod.yml up --build --detach
+# --wait`. The development stack's services without hot reload or source mounts, the frontend's production build,
+# Redis with a password, and Caddy in front: HTTPS with an automatic certificate, compression, and the only open ports.
+# Values like ${JWT_SECRET} come from .env; every one is listed in .env.example.
+name: pramaan
+
+x-backend: &backend # shared by seed, api and worker: one image, the code baked in
+  build: ./backend
+  environment:
+    DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+    REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}@redis:6379/0
+    JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+    COOKIE_SECURE: "true" # the site is only ever served over HTTPS
+    ADMIN_EMAIL: ${ADMIN_EMAIL:?set ADMIN_EMAIL in .env}
+    ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD in .env}
+    SEED: ${SEED:-42}
+    PARCEL_COUNT: ${PARCEL_COUNT:-10000}
+  volumes:
+    - artifacts:/artifacts # the trained model and its card: the seed writes them, the api and worker read them
+
+services:
+  db:
+    build: ./db
+    init: true # reaps stray processes (see docker-compose.yml)
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:8.12-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD}"]
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD} # the healthcheck's redis-cli signs in with it
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  seed: # runs once per `up`, then exits; safe to repeat: it only fills what is missing
+    <<: *backend
+    command: ["python", "-m", "app.data.seed"]
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    <<: *backend
+    restart: unless-stopped
+    # Reached only through web, so its X-Forwarded-For (the client's real IP, set by Caddy) is trusted for the rate
+    # limits. Idle connections outlive web's reuse of them (see docker-compose.yml); no Server header
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log", "--no-server-header", "--forwarded-allow-ips", "*", "--timeout-keep-alive", "150"]
+    depends_on:
+      seed: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  worker:
+    <<: *backend
+    restart: unless-stopped
+    command: ["celery", "-A", "app.worker", "worker", "--loglevel=INFO", "--concurrency=2"]
+    depends_on:
+      seed: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    # A real round trip, but each check starts a Python that imports the ML libraries (measured: 2.9 s of CPU, 228 MB),
+    # so on a small server it runs every 5 minutes; every 5 s while starting, so `up --wait` stays quick
+    healthcheck:
+      test: ["CMD", "python", "-c", "from app.worker import ping; assert ping.delay().get(timeout=10) == 'pong'"]
+      interval: 5m
+      timeout: 15s
+      retries: 3
+      start_period: 60s
+      start_interval: 5s
+
+  web: # next.config.ts proxies /api/v1/* to http://api:8000
+    build: { context: ./frontend, target: prod }
+    restart: unless-stopped
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/login').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  caddy: # the front door: the only service with published ports
+    image: caddy:2.11.9
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS in .env} # the domain Caddy gets a certificate for
+    ports:
+      - "80:80" # answers the certificate challenge, then redirects to HTTPS
+      - "443:443"
+      - "443:443/udp" # HTTP/3
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data # certificates: keep this volume, or each restart asks Let's Encrypt again
+      - caddy_config:/config
+    depends_on:
+      web: { condition: service_healthy }
+
+volumes:
+  pgdata:
+  artifacts:
+  caddy_data:
+  caddy_config:

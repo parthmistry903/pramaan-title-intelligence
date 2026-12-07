@@ -1,0 +1,20 @@
+# Caddy, the production stack's front door (docker-compose.prod.yml, NFR-8, NFR-11). For SITE_ADDRESS it gets and renews
+# a Let's Encrypt certificate, redirects HTTP to HTTPS, and passes each request to web (which proxies /api/v1/* to the api,
+# as in development) with the client's real IP in X-Forwarded-For: Caddy ignores any a client sends, so the rate limits
+# cannot be dodged. SITE_ADDRESS=localhost serves https://localhost with Caddy's own local certificate.
+{$SITE_ADDRESS} {
+	# The heatmap's 1.4 MB of points arrive as about 130 KB
+	encode zstd gzip
+
+	# The largest real request, a parcel bundle, is a few kilobytes; a huge body never reaches the app
+	request_body {
+		max_size 1MB
+	}
+
+	# web's own headers cover its pages but not the API's JSON it proxies
+	header X-Content-Type-Options nosniff
+
+	# ponytail: one hop through web's Node proxy for /api/v1 too. k6 at 100 users measured the same p95 either way on a
+	# quiet laptop (P7); if the server shows that hop as a bottleneck, `handle /api/v1/*` → `reverse_proxy api:8000`
+	reverse_proxy web:3000
+}

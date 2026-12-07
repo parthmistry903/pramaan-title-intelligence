@@ -101,7 +101,7 @@ export default function ModelPage() {
             calibration. Higher is better for PR-AUC and recall; lower for Brier, log-loss and ECE.
           </p>
         </div>
-        <div className={styles.tableWrap}>
+        <div className={styles.tableWrap} tabIndex={0} role="region" aria-labelledby="gold">
           <table className={styles.table}>
             <thead>
               <tr>

@@ -6,7 +6,7 @@ import logging
 
 import numpy as np
 import redis
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, select
 
 from app.config import ARTIFACTS_DIR
@@ -25,6 +25,10 @@ LATENCY_SAMPLES = 1_000
 QUEUE_KEY = "celery"  # Celery's default queue: a Redis list of the jobs no worker has taken yet
 FAILURES_SHOWN = 5
 EMPTY_BIN = 1e-4  # stands in for a bin with no scores, whose logarithm would be infinite (the usual PSI convention)
+# ponytail: one retrain per 10 minutes for everyone. The demo's admin account is public, and a retrain takes the worker
+# about half a minute and logs a score for every parcel; skip re-scoring when the version is unchanged if this is not
+# enough
+RETRAIN_KEY, RETRAIN_EVERY = "ratelimit:retrain", 600
 
 
 def remember_latency(ms: float) -> None:
@@ -79,7 +83,12 @@ def drift(reference: dict | None, scores: list[float]) -> Drift | None:
 @router.post("/retrain", status_code=202)
 def retrain_model() -> JobQueued:
     """Queue retraining on the worker (NFR-6): a new model from the labelled records, then every parcel scored with it.
-    About half a minute at the default 10,000 parcels; poll GET /jobs/{job_id}."""
+    About half a minute at the default 10,000 parcels; poll GET /jobs/{job_id}. At most one per RETRAIN_EVERY (429)."""
+    if not redis_client.set(RETRAIN_KEY, 1, nx=True, ex=RETRAIN_EVERY):
+        wait = str(redis_client.ttl(RETRAIN_KEY))
+        raise HTTPException(
+            429, "The model was retrained in the last 10 minutes. Try again later.", {"Retry-After": wait}
+        )
     return JobQueued(job_id=retrain.delay().id)
 
 
