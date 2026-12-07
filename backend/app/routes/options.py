@@ -15,7 +15,7 @@ from sqlalchemy import func, insert, select
 from sqlalchemy.orm import Session
 
 from app import idempotency
-from app.engines import escrow
+from app.engines import escrow, pricing
 from app.engines.risk import crore
 from app.models import TRADERS, LedgerEntry, Option, Parcel, Role, User
 from app.schemas import IssueIn, JobQueued, OptionDetail, Quote, QuoteIn, TransitionIn, Wallet
@@ -29,7 +29,7 @@ OptionId = Annotated[int, Path(ge=1, le=2**31 - 1)]
 
 STRIKE_BAND = (Decimal("0.5"), Decimal(2))  # times the parcel's value: a price far from it is not a bayana deal
 MIN_PREMIUM = Decimal("0.001")  # times the strike: a bayana under 0.1% of the price locks nothing real
-TERM = timedelta(days=182)  # about six months: an option's life when the request names no expiry (§9)
+TERM = timedelta(days=pricing.TERM_DAYS)  # about six months: an option's life when the request names no expiry (§9)
 LONGEST_TERM = timedelta(days=730)
 
 

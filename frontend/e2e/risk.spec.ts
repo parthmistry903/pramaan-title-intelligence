@@ -1,6 +1,7 @@
 // P4: the dossier's risk section for an analyst (probability, reasons, re-score through the worker) and for a buyer
 // (plain words and the cue to call an advocate), and the model card (FR-6, NFR-6, NFR-13). Fails on any console error.
 import { expect, test, type Page } from "@playwright/test";
+import { barLinks, openScreen } from "./nav";
 import { session } from "./sessions";
 
 const FIRST_VISIT = { timeout: 30_000 }; // the development server compiles each page on its first visit
@@ -38,7 +39,7 @@ test.describe("an analyst", () => {
 
     // Analysts verify titles; they do not trade (P5): no Price & lock, no Options page
     await expect(page.getByRole("region", { name: "Price & lock" })).toHaveCount(0);
-    await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Options" })).toHaveCount(0);
+    await expect((await barLinks(page)).filter({ hasText: "Options" })).toHaveCount(0);
   });
 });
 
@@ -63,7 +64,7 @@ test.describe("a buyer", () => {
 
   test("reads the model card: gold-set results against both baselines", async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Model" }).click();
+    await openScreen(page, "Model");
     await expect(page.getByRole("heading", { name: "Model card" })).toBeVisible(FIRST_VISIT);
     await expect(page.getByRole("row", { name: /^XGBoost, calibrated/ })).toBeVisible();
     await expect(page.getByRole("row", { name: /^Logistic regression/ })).toBeVisible();

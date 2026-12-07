@@ -49,6 +49,7 @@ const PATHS = {
     </>
   ),
   close: <path d="M18 6 6 18M6 6l12 12" />,
+  menu: <path d="M4 5h16M4 12h16M4 19h16" />,
 };
 
 export type IconName = keyof typeof PATHS;

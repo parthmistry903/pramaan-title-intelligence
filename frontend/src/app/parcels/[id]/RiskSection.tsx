@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Icon } from "@/components/Icon";
 import { RiskChip } from "@/components/SeverityChip";
 import { api, waitForJob, type Flag, type Gaps, type Parcel, type Reason, type Role, type Score } from "@/lib/api";
-import { moment, percent } from "@/lib/format";
+import { inTen, moment, percent } from "@/lib/format";
 import styles from "./dossier.module.css";
 
 type Props = { parcel: Parcel; gaps: Gaps; flags: Flag[]; role: Role; onScored: () => Promise<unknown> };
@@ -32,7 +32,7 @@ export function RiskSection({ parcel, gaps, flags, role, onScored }: Props) {
   }
 
   return (
-    <section className={`panel ${styles.section} rise`} aria-labelledby="risk-title" aria-busy={busy}>
+    <section id="risk" className={`panel ${styles.section} rise`} aria-labelledby="risk-title" aria-busy={busy}>
       <div className={styles.sectionHead}>
         <div>
           <h2 id="risk-title">Dispute risk</h2>
@@ -116,7 +116,9 @@ function PlainView({ risk, gaps, flags, ulpin }: { risk: Score; gaps: Gaps; flag
         <>
           <div className={styles.verdict}>
             <RiskChip tier={risk.tier} />
-            <p className={styles.plain}>{inTen(risk.probability)}</p>
+            <p className={styles.plain}>
+              {capitalized(inTen(risk.probability))} parcels with records like these end in a dispute.
+            </p>
           </div>
           <div className={styles.sides}>
             <Side title="What raises the risk" reasons={raises} className={styles.raises} />
@@ -201,12 +203,8 @@ export function Evidence({ ids, label = "Evidence" }: { ids: string[]; label?: s
   );
 }
 
-/** A probability as a natural frequency, which people read more reliably than a percentage */
-function inTen(p: number) {
-  const n = Math.round(p * 10);
-  if (n === 0) return "Fewer than 1 in 10 parcels with records like these end in a dispute.";
-  if (n === 10) return "Nearly every parcel with records like these ends in a dispute.";
-  return `About ${n} in 10 parcels with records like these end in a dispute.`;
+function capitalized(text: string) {
+  return text[0].toUpperCase() + text.slice(1);
 }
 
 function signed(contribution: number) {

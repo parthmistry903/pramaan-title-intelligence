@@ -1,5 +1,7 @@
-"""FastAPI app: JSON request logs, the routers and /health (NFR-9, NFR-12). OpenAPI docs at /api/v1/docs."""
+"""FastAPI app: JSON request logs, latency samples, the routers and /health (NFR-9, NFR-12). OpenAPI docs at
+/api/v1/docs."""
 
+import asyncio
 import json
 import logging
 import time
@@ -9,7 +11,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
 from app.db import engine, redis_client
-from app.routes import auth, jobs, model, options, parcels
+from app.routes import admin, assembly, auth, jobs, model, options, parcels
 
 
 class JsonFormatter(logging.Formatter):
@@ -29,6 +31,7 @@ handler.setFormatter(JsonFormatter())
 logging.basicConfig(level=logging.INFO, handlers=[handler], force=True)
 logging.getLogger("uvicorn").handlers = [handler]  # uvicorn's own startup and error lines become JSON too
 log = logging.getLogger("pramaan.api")
+HEALTH = "/api/v1/health"
 
 # Docs live under /api/v1 so the browser reaches them through web's same-origin proxy, like everything else
 app = FastAPI(
@@ -48,14 +51,16 @@ async def log_requests(request: Request, call_next):
         "client": request.client.host if request.client else None,  # real IP via X-Forwarded-For (see compose)
     }
     log.info("request", extra={"fields": fields})
+    if request.url.path != HEALTH:  # the healthcheck every 10 s would crowd out real requests
+        await asyncio.to_thread(admin.remember_latency, fields["ms"])  # a Redis call: off the event loop
     return response
 
 
-for router in (auth.router, parcels.router, jobs.router, model.router, options.router):
+for router in (auth.router, parcels.router, jobs.router, model.router, options.router, assembly.router, admin.router):
     app.include_router(router, prefix="/api/v1")
 
 
-@app.get("/api/v1/health", tags=["health"])
+@app.get(HEALTH, tags=["health"])
 def health() -> JSONResponse:
     """Public: can the API reach the database and Redis? Docker uses it as the api healthcheck (NFR-9)."""
     status = {"database": "ok", "redis": "ok"}

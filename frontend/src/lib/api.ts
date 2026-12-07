@@ -15,6 +15,12 @@ export class ApiError extends Error {
 }
 
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await request(path, init);
+  return response.status === 204 ? (undefined as T) : response.json();
+}
+
+/** The raw response of an /api/v1 request once it is OK, for the rare caller that needs its exact bytes or headers */
+export async function request(path: string, init?: RequestInit): Promise<Response> {
   let response: Response;
   try {
     response = await fetch(`/api/v1${path}`, {
@@ -28,7 +34,7 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
     const body = await response.json().catch(() => null);
     throw new ApiError(response.status, errorMessage(response.status, body?.detail));
   }
-  return response.status === 204 ? (undefined as T) : response.json();
+  return response;
 }
 
 // FastAPI sends {"detail": "text"}, or for a 422 a list of {loc, msg} naming each failing field
@@ -48,9 +54,9 @@ export function useApi<T>(path: string | null, options?: SWRConfiguration<T, Api
   return useSWR<T, ApiError>(path, (key: string) => api<T>(key), options);
 }
 
-/** Polls GET /jobs/{id} until the job succeeds (its result) or fails (an ApiError); gives up after 30 s (NFR-3). */
-export async function waitForJob<T>(id: string): Promise<T> {
-  for (let attempt = 0; attempt < 60; attempt++) {
+/** Polls GET /jobs/{id} until the job succeeds (its result) or fails (an ApiError); gives up after `seconds` (NFR-3). */
+export async function waitForJob<T>(id: string, seconds = 30): Promise<T> {
+  for (let attempt = 0; attempt < seconds * 2; attempt++) {
     await new Promise((resolve) => setTimeout(resolve, 500));
     const job = await api<Job<T>>(`/jobs/${id}`);
     if (job.status === "SUCCESS") return job.result as T;
@@ -266,6 +272,105 @@ export type OptionDetail = BayanaOption & { entries: Entry[] };
 
 /** GET /options */
 export type Wallet = { balance_inr: string; options: BayanaOption[] };
+
+// ---- Evidence report, what-if, assembly and admin (FR-9–FR-11, NFR-12) ----
+
+/** GET /parcels/{id}/report: the parcel's records with their hashes, the flags, the latest score and the disclaimers */
+export type Report = {
+  parcel: Pick<Parcel, "ulpin" | "district" | "taluka" | "village" | "survey_no" | "geometry"> & {
+    recorded_area_sqm: number;
+    value_inr: string;
+    ror_holder_ids: number[];
+    cersai_checked: boolean;
+  };
+  transfers: Deed[];
+  mutations: { registration_no: string; status: "CERTIFIED" | "PENDING" | "REJECTED"; entry_date: string | null }[];
+  charges: Charge[];
+  parties: Record<string, Party>;
+  polygon_area_sqm: number | null;
+  zone_overlaps: { zone_id: number; kind: string; name: string; percent: number }[];
+  records_as_of: string;
+  bundle_hash: string;
+  deed_hashes: Record<string, string>;
+  flags: Flag[];
+  completeness: number;
+  missing: string[];
+  score: Omit<Score, "created_at"> | null;
+  disclaimers: string[];
+};
+
+export type CureName =
+  | "COMPLETE_MUTATION"
+  | "DISCHARGE_CERSAI_LIEN"
+  | "OBTAIN_RELEASE_DEED"
+  | "RECTIFY_ROR_AREA"
+  | "ADD_HEIR_CONSENT";
+
+/** A parcel's risk and bayana (strike = value, six months), as its records stand or with simulated cures */
+export type Outlook = {
+  probability: number | null;
+  tier: RiskTier;
+  cure_months: number;
+  premium_inr: number | null; // null when UNCLEAR: not priced
+};
+
+/** POST /parcels/{id}/whatif: the cures that apply, the flags left after the chosen ones, and the outlook both ways */
+export type WhatIf = {
+  available: { name: CureName; label: string; resolves: FlagCode[] }[];
+  flags: Flag[];
+  before: Outlook;
+  after: Outlook;
+};
+
+export type HoldoutReason = "SPLITS_SITE" | "HIGH_RISK" | "UNSCORED";
+
+/** POST /assembly/check: one site or several pieces, and why each parcel could hold the assembly up */
+export type Assembly = {
+  contiguous: boolean;
+  pieces: number[][];
+  area_sqm: number;
+  value_inr: string;
+  parcels: (Omit<MapParcel, "flag_count" | "worst_severity"> & {
+    area_sqm: number;
+    value_inr: string;
+    risk_probability: number | null;
+    geometry: Polygon;
+    holdout: HoldoutReason[];
+  })[];
+};
+
+/** POST /assembly/quote → GET /jobs/{id}: an option on the whole site */
+export type BasketQuote = {
+  parcel_ids: number[];
+  target_share: number;
+  expiry_date: string;
+  years: number;
+  value_inr: number; // also the strike: each parcel at its value
+  premium_inr: number;
+  close_probability: number;
+  paths: number;
+  seed: number;
+  quoted_at: string;
+};
+
+/** GET /admin/stats (NFR-12) */
+export type AdminStats = {
+  parcels: number;
+  tiers: Partial<Record<RiskTier, number>>;
+  predictions: number;
+  options: number;
+  users: number;
+  model_version: string | null;
+  latency: { samples: number; p50_ms: number | null; p95_ms: number | null };
+  queue_depth: number;
+  dead_letters: number;
+  failures: { task: string; error: string; failed_at: string }[];
+  drift: {
+    psi: number;
+    scores: number;
+    bins: { upper: number | null; expected: number; actual: number }[];
+  } | null;
+};
 
 export const ROLE_LABEL: Record<Role, string> = {
   ANALYST: "Analyst",

@@ -5,7 +5,7 @@ from decimal import Decimal
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, computed_field, field_validator
 
 from app.engines import escrow
 from app.models import (
@@ -215,10 +215,15 @@ class Risk(BaseModel):
 # ---- Responses ----
 
 
-class Score(Risk):
-    """A logged prediction: a row of risk_scores (NFR-6)."""
+class Prediction(Risk):
+    """A score with the hash of the records it read: what the evidence report cites (FR-11)."""
 
     input_hash: str
+
+
+class Score(Prediction):
+    """A logged prediction: a row of risk_scores (NFR-6)."""
+
     created_at: datetime
 
 
@@ -388,3 +393,164 @@ class Wallet(BaseModel):
 
     balance_inr: Decimal
     options: list[OptionOut]
+
+
+# ---- What-if, assembly, evidence report and admin (FR-9–FR-12, NFR-12) ----
+
+CureName = Literal[
+    "COMPLETE_MUTATION", "DISCHARGE_CERSAI_LIEN", "OBTAIN_RELEASE_DEED", "RECTIFY_ROR_AREA", "ADD_HEIR_CONSENT"
+]
+
+
+class WhatIfIn(BaseModel):
+    cures: list[CureName] = Field(default=[], max_length=5)  # none: the parcel as its records stand
+
+
+class Cure(BaseModel):
+    """A document the seller could obtain, and the flags on this parcel it would resolve."""
+
+    name: CureName
+    label: str
+    resolves: list[FlagCode]
+
+
+class Outlook(BaseModel):
+    """A parcel's risk and bayana, as its records stand or as if some cures were done (FR-10)."""
+
+    probability: float | None  # None when the model abstains (UNCLEAR)
+    tier: RiskTier
+    cure_months: int  # the longest cure still ahead
+    premium_inr: float | None  # the lattice price at a quote's default terms; None when UNCLEAR, which is not priced
+
+
+class WhatIf(BaseModel):
+    """POST /parcels/{id}/whatif: the cures that apply, the flags left after the chosen ones, and the outlook before and
+    after them. Nothing is saved."""
+
+    available: list[Cure]
+    flags: list[Flag]
+    before: Outlook
+    after: Outlook
+
+
+def distinct(ids: list[int]) -> list[int]:
+    if len(set(ids)) != len(ids):
+        raise ValueError("lists a parcel more than once")
+    return ids
+
+
+# A site: 2 to 20 parcels, each once. The basket's Monte Carlo keeps a draw per path and parcel (200,000 × 20 × 8 bytes
+# = 32 MB on the worker)
+ParcelIds = Annotated[
+    list[Annotated[int, Field(ge=1, le=2**31 - 1)]], Field(min_length=2, max_length=20), AfterValidator(distinct)
+]
+
+
+class SiteIn(BaseModel):
+    parcel_ids: ParcelIds
+
+
+class BasketIn(SiteIn):
+    target_share: float = Field(gt=0, le=1)  # the share of the site's area whose titles must clear for it to close
+    expiry_date: date | None = None  # the last day to buy; about six months away when left out
+
+
+HoldoutReason = Literal["SPLITS_SITE", "HIGH_RISK", "UNSCORED"]
+
+
+class SiteParcel(BaseModel):
+    """One parcel of a site, with why it could hold the assembly up (no reason: it is not a holdout)."""
+
+    id: int
+    ulpin: str
+    village: str
+    survey_no: str
+    area_sqm: float  # of its polygon, by PostGIS
+    value_inr: Decimal
+    risk_probability: float | None
+    risk_tier: RiskTier | None
+    geometry: Polygon
+    holdout: list[HoldoutReason]
+
+
+class Assembly(BaseModel):
+    """POST /assembly/check (FR-9): one contiguous site or not, its pieces, its holdouts and its size."""
+
+    contiguous: bool
+    pieces: list[list[int]]  # parcels joined through shared edges, largest piece first
+    area_sqm: float
+    value_inr: Decimal
+    parcels: list[SiteParcel]
+
+
+class BasketQuote(BaseModel):
+    """The quote_basket job's result: an option on a whole site (FR-9)."""
+
+    parcel_ids: list[int]
+    target_share: float
+    expiry_date: date
+    years: float
+    value_inr: float  # the site's value, which is also the strike: each parcel is bought at its value
+    premium_inr: float
+    close_probability: float  # the chance that the parcels whose titles clear cover the target share
+    paths: int
+    seed: int
+    quoted_at: datetime
+
+
+class Report(Bundle):
+    """GET /parcels/{id}/report (FR-11): the parcel's records with their hashes, what the engines found, the latest score
+    and the disclaimers. Built from stored records and the logged score only, so the same inputs give the same bytes."""
+
+    records_as_of: date
+    bundle_hash: str  # SHA-256 of the bundle as ingested
+    deed_hashes: dict[str, str]  # registration number → SHA-256 of that deed's record
+    flags: list[Flag]
+    completeness: float
+    missing: list[str]
+    score: Prediction | None  # the latest logged score; None until the parcel is first scored
+    disclaimers: list[str]
+
+
+class Latency(BaseModel):
+    samples: int  # the newest API responses kept in Redis
+    p50_ms: float | None
+    p95_ms: float | None
+
+
+class DriftBin(BaseModel):
+    upper: float | None  # the bin's upper edge; None for the last bin
+    expected: float  # the share of the training parcels' scores in this bin
+    actual: float  # the share of today's scores in it
+
+
+class Drift(BaseModel):
+    """Population stability index of the scores parcels carry today against the training parcels' scores."""
+
+    psi: float
+    scores: int
+    bins: list[DriftBin]
+
+
+class Failure(BaseModel):
+    """A job that failed its last retry, from the dead-letter list (NFR-3)."""
+
+    task: str
+    error: str
+    failed_at: datetime
+
+
+class AdminStats(BaseModel):
+    """GET /admin/stats (NFR-12)."""
+
+    parcels: int
+    tiers: dict[str, int]  # scored parcels per risk tier
+    predictions: int  # rows in the prediction log
+    options: int
+    users: int
+    model_version: str | None
+    latency: Latency
+    queue_depth: int  # jobs waiting for a worker
+    dead_letters: int
+    failures: list[Failure]  # the newest few
+    drift: Drift | None  # None until a model trained since P6 has stored its reference scores

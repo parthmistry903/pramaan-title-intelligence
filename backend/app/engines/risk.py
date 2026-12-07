@@ -1,6 +1,7 @@
 """Dispute probability, tier and the five biggest reasons for a parcel, or UNCLEAR — ESCALATE when its evidence is too
 thin to score (FR-6, ARCHITECTURE §9–§10). Pure: the model and the bundles come in, plain data goes out."""
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -71,11 +72,13 @@ def tier(probability: float) -> str:
     return "HIGH" if probability >= TIERS["HIGH"] else "MEDIUM" if probability >= TIERS["MEDIUM"] else "LOW"
 
 
-def assess(bundles: list[Bundle], model: Model, today: date) -> list[Risk]:
-    """Score many parcels with one model call. Thin evidence abstains: UNCLEAR, no probability, no reasons."""
+def assess(bundles: list[Bundle], model: Model, today: date, cured: Collection[str] = ()) -> list[Risk]:
+    """Score many parcels with one model call. Thin evidence abstains: UNCLEAR, no probability, no reasons. `cured`
+    drops the flags of those codes first, as if a cure had resolved them (the what-if, FR-10)."""
     if not bundles:
         return []
     found = [features.findings(bundle, today) for bundle in bundles]
+    found = [([flag for flag in flags if flag.code not in cured], completeness) for flags, completeness in found]
     rows = [features.row(bundle, flags) for bundle, (flags, _) in zip(bundles, found)]
     # TreeSHAP: one log-odds contribution per feature plus the bias (last column); each row sums to the margin
     shap = model.booster.predict(xgb.DMatrix(frame(rows)), pred_contribs=True)

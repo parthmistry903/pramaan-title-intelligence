@@ -1,12 +1,12 @@
 "use client";
-// Map explorer (FR-5, FR-6): find a parcel by search or on the map, read its summary and risk in the side panel (a
-// sheet on phones), open its dossier, and gather parcels into a selection for the assembly check (P6).
+// Map explorer (FR-5, FR-6, FR-9): find a parcel by search or on the map, read its summary and risk in the side panel (a
+// sheet on phones), open its dossier, and gather parcels into a selection that developers check as one site.
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { ParcelMap } from "@/components/ParcelMap";
 import { RiskChip } from "@/components/SeverityChip";
-import { useApi, type MapParcel, type Parcel, type SearchHit } from "@/lib/api";
+import { useApi, useMe, type MapParcel, type Parcel, type SearchHit } from "@/lib/api";
 import { percent, rupees, sqm } from "@/lib/format";
 import styles from "./map.module.css";
 
@@ -17,6 +17,8 @@ export default function MapPage() {
   const [tray, setTray] = useState<Picked[]>([]);
   const [focus, setFocus] = useState<[number, number] | null>(null);
   const trayIds = useMemo(() => tray.map((parcel) => parcel.id), [tray]);
+  const { data: user } = useMe();
+  const canAssemble = user?.role === "DEVELOPER" || user?.role === "ADMIN"; // the roles /assembly serves (§11)
 
   function toggle(parcel: Picked) {
     setTray((picked) =>
@@ -39,7 +41,9 @@ export default function MapPage() {
           onPick={(parcel, add) => (add ? toggle(parcel) : setSelectedId(parcel.id))}
         />
         <Search onFound={found} />
-        {tray.length > 0 && <Tray picked={tray} onRemove={toggle} onClear={() => setTray([])} />}
+        {tray.length > 0 && (
+          <Tray picked={tray} canAssemble={canAssemble} onRemove={toggle} onClear={() => setTray([])} />
+        )}
       </div>
       {selectedId !== null && (
         <ParcelPanel
@@ -132,7 +136,9 @@ function Search({ onFound }: { onFound: (hit: SearchHit) => void }) {
   );
 }
 
-function Tray({ picked, onRemove, onClear }: { picked: Picked[]; onRemove: (p: Picked) => void; onClear: () => void }) {
+type TrayProps = { picked: Picked[]; canAssemble: boolean; onRemove: (p: Picked) => void; onClear: () => void };
+
+function Tray({ picked, canAssemble, onRemove, onClear }: TrayProps) {
   return (
     <section className={`panel ${styles.tray}`} aria-label="Selected parcels">
       <p>
@@ -155,6 +161,11 @@ function Tray({ picked, onRemove, onClear }: { picked: Picked[]; onRemove: (p: P
       <button type="button" className={`btn ${styles.clear}`} onClick={onClear}>
         Clear
       </button>
+      {canAssemble && picked.length >= 2 && (
+        <Link href={`/assembly?ids=${picked.map((parcel) => parcel.id).join(",")}`} className={`btn btn-primary ${styles.clear}`}>
+          Check assembly
+        </Link>
+      )}
     </section>
   );
 }

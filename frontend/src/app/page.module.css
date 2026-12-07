@@ -1,4 +1,4 @@
-/* Overview layout: a greeting, then the user's role in plain words (NFR-11). */
+/* Overview layout: a greeting, the user's role in plain words, their numbers and the guided demo (NFR-11). */
 
 .page {
   display: grid;
@@ -53,6 +53,111 @@
   color: var(--accent-ink);
 }
 
+/* ---------- Numbers: tiles as on the model card ---------- */
+.tiles {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.tile {
+  display: grid;
+  align-content: start;
+  gap: 0.35rem;
+  padding: 1rem 1.1rem;
+}
+
+.tile dt {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.tile dd {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+}
+
+.value {
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.note {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+/* ---------- Guided demo: five numbered steps, each with the link to where it happens ---------- */
+.demo {
+  display: grid;
+  gap: 1.25rem;
+  padding: 1.5rem;
+}
+
+.demo h2 {
+  font-size: 1.25rem;
+}
+
+.lede {
+  margin-top: 0.3rem;
+  color: var(--text-muted);
+}
+
+.lede strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.steps {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.75rem 1rem;
+  align-items: start;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+}
+
+.step h3 {
+  margin-bottom: 0.2rem;
+  font-size: 1rem;
+}
+
+.step :global(.btn) {
+  grid-column: 2;
+  justify-self: start;
+  text-decoration: none;
+}
+
+/* The step's number: the brand's soft gold, as the role icon above */
+.number {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.tilesSkeleton {
+  height: 6.5rem;
+  border-radius: var(--radius-lg);
+}
+
 .problem {
   display: grid;
   gap: 1rem;
@@ -70,9 +175,26 @@
   border-radius: var(--radius-lg);
 }
 
+@media (min-width: 560px) {
+  .tiles {
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  }
+}
+
 @media (min-width: 768px) {
   .page {
     padding: 3rem 1.5rem 4rem;
+  }
+  .demo {
+    padding: 1.75rem;
+  }
+  .step {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    padding: 1rem 1.25rem;
+  }
+  .step :global(.btn) {
+    grid-column: 3;
   }
   .role {
     grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.4fr);

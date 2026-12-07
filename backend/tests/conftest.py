@@ -16,13 +16,17 @@ os.environ["REDIS_URL"] = os.environ["REDIS_URL"].rsplit("/", 1)[0] + "/15"
 os.environ["ARTIFACTS_DIR"] = tempfile.mkdtemp(prefix="pramaan-model-")
 
 import pytest
+import xgboost as xgb
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, select, text
 
 from app.data.seed import seed_model, seed_parcels, seed_users, seed_wallets
-from app.db import Base, create_tables, engine, redis_client
+from app.db import Base, SessionLocal, create_tables, engine, redis_client
+from app.engines import features, risk
 from app.main import app
+from app.models import User
 from app.schemas import Bundle
+from app.security import create_token
 from app.worker import celery_app
 
 # Tests that run tasks eagerly keep their results in Redis, so /jobs can read them. Set before any task is first used:
@@ -59,6 +63,34 @@ def empty_redis():
 def client():
     with TestClient(app) as test_client:
         yield test_client
+
+
+@pytest.fixture(scope="session")
+def flag_model() -> risk.Model:
+    """A model that has learned one thing: late mutations and loans missing from the EC raise the risk. The test world's
+    own model learns no flag at all (its 400 gold parcels leave about 150 to train on), so what-if tests use this one."""
+    rows, labels = [], []
+    for (lag, lien), disputed in {(0, 0): 5, (1, 0): 20, (0, 1): 20, (1, 1): 40}.items():  # of every 50 parcels
+        row = dict.fromkeys(features.CODES, 0) | {"MUTATION_LAG": lag, "LIEN_MISMATCH": lien}
+        rows += [row | {"ror_holders": 1, "value_inr": 9e6, "district": "Pune"}] * 50
+        labels += [1] * disputed + [0] * (50 - disputed)
+    booster = xgb.XGBClassifier(n_estimators=20, max_depth=2, random_state=0).fit(risk.frame(rows), labels)
+    booster = booster.get_booster()
+    booster.set_attr(model_version="v1-flags", platt_a="1", platt_b="0", label_noise="0")  # no calibration to undo
+    return risk.Model(booster, "v1-flags", (1.0, 0.0), 0.0)
+
+
+@pytest.fixture
+def bearer():
+    """Headers that act as a demo user, by role ("analyst", "developer", …): a Bearer token, so no login and no rate
+    limit."""
+
+    def headers(role: str) -> dict:
+        with SessionLocal() as db:
+            user = db.scalar(select(User).where(User.email == f"{role}@pramaan.demo"))
+        return {"Authorization": f"Bearer {create_token(user)}"}
+
+    return headers
 
 
 @pytest.fixture

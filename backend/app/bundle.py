@@ -23,13 +23,18 @@ OVERLAPS = text("""
            100 * ST_Area(ST_Intersection(p.geom, z.geom)) / ST_Area(p.geom) AS percent
     FROM parcels p JOIN restricted_zones z ON ST_Intersects(p.geom, z.geom)
     WHERE p.id = ANY(:ids)
+    ORDER BY z.id
 """)
 
 
+def canonical(record: BaseModel) -> str:
+    """A record as canonical JSON: sorted keys and no spaces, so the same record is always the same text (FR-1, FR-11)."""
+    return json.dumps(record.model_dump(mode="json"), sort_keys=True, separators=(",", ":"))
+
+
 def fingerprint(record: BaseModel) -> str:
-    """SHA-256 of a record's canonical JSON (sorted keys): the same record always gets the same hash (FR-1)."""
-    canonical = json.dumps(record.model_dump(mode="json"), sort_keys=True, separators=(",", ":"))
-    return hashlib.sha256(canonical.encode()).hexdigest()
+    """SHA-256 of a record's canonical JSON: the same record always gets the same hash (FR-1)."""
+    return hashlib.sha256(canonical(record).encode()).hexdigest()
 
 
 def polygon_ewkt(coordinates: list[list[tuple[float, float]]]) -> str:
@@ -85,13 +90,15 @@ def load_bundles(db: Session, parcel_ids: list[int]) -> dict[int, Bundle]:
     ids = bindparam("ids", parcel_ids, type_=ARRAY(Integer))  # one array parameter instead of one per ID
     area = func.ST_Area(Parcel.geom.cast(Geography))  # square metres on the WGS 84 spheroid
     transfers, mutations, charges, overlaps = defaultdict(list), defaultdict(list), defaultdict(list), defaultdict(list)
-    for deed in db.scalars(select(Transfer).where(Transfer.parcel_id == any_(ids))):
+    # Rows in ID order (the order they were stored in), so the same records always make the same bundle: its hash,
+    # its flags and the evidence report never depend on how the database happens to return them
+    for deed in db.scalars(select(Transfer).where(Transfer.parcel_id == any_(ids)).order_by(Transfer.id)):
         transfers[deed.parcel_id].append(TransferIn.model_validate(deed))
     query = select(Mutation, Transfer.registration_no).join(Transfer).where(Mutation.parcel_id == any_(ids))
-    for mutation, registration_no in db.execute(query):
+    for mutation, registration_no in db.execute(query.order_by(Mutation.id)):
         record = MutationIn(registration_no=registration_no, status=mutation.status, entry_date=mutation.entry_date)
         mutations[mutation.parcel_id].append(record)
-    for charge in db.scalars(select(Charge).where(Charge.parcel_id == any_(ids))):
+    for charge in db.scalars(select(Charge).where(Charge.parcel_id == any_(ids)).order_by(Charge.id)):
         charges[charge.parcel_id].append(ChargeIn.model_validate(charge))
     for overlap in db.execute(OVERLAPS, {"ids": parcel_ids}).mappings():
         overlaps[overlap["parcel_id"]].append(ZoneOverlap.model_validate(dict(overlap)))

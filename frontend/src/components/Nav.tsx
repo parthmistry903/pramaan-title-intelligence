@@ -1,5 +1,6 @@
 "use client";
-// The top bar on signed-in screens: role-aware links, the theme switch and the account menu (FR-12).
+// The top bar on signed-in screens: role-aware links (in a menu below 1024 px), the theme switch and the account menu
+// (FR-12).
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
@@ -9,12 +10,14 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { api, useMe, type Role } from "@/lib/api";
 import { ROLES } from "@/lib/roles";
 
-// Screens that exist so far and the roles that may open them (no `roles` = everyone). Later phases add theirs.
+// Every screen and the roles that may open it (no `roles` = everyone), as ARCHITECTURE §12 lists them
 const LINKS: { href: string; label: string; roles?: Role[] }[] = [
   { href: "/", label: "Overview" },
   { href: "/map", label: "Map" },
   { href: "/model", label: "Model" },
   { href: "/options", label: "Options", roles: ["BUYER", "DEVELOPER", "ADMIN"] },
+  { href: "/assembly", label: "Assembly", roles: ["DEVELOPER", "ADMIN"] },
+  { href: "/admin", label: "Admin", roles: ["ADMIN"] },
 ];
 
 export function Nav() {
@@ -39,6 +42,12 @@ function TopBar() {
     router.replace("/login");
   }
 
+  const items = links.map((link) => (
+    <Link key={link.href} href={link.href} className="topbar-link" aria-current={pathname === link.href ? "page" : undefined}>
+      {link.label}
+    </Link>
+  ));
+
   return (
     <header className="topbar">
       <Link href="/" className="brand" aria-label="Pramaan">
@@ -46,18 +55,23 @@ function TopBar() {
         <span className="brand-name">Pramaan</span>
       </Link>
       <nav aria-label="Main" className="topbar-links">
-        {links.map((link) => (
-          <Link
-            key={link.href}
-            href={link.href}
-            className="topbar-link"
-            aria-current={pathname === link.href ? "page" : undefined}
-          >
-            {link.label}
-          </Link>
-        ))}
+        {items}
       </nav>
       <div className="topbar-actions">
+        {/* Below 1024 px an admin's six links no longer fit beside the account button, so they move into this menu: a
+            native popover, like the account menu. Choosing a link closes it. */}
+        <button type="button" className="icon-btn menu-button" popoverTarget="nav-menu" aria-label="Menu">
+          <Icon name="menu" />
+        </button>
+        <nav
+          id="nav-menu"
+          popover="auto"
+          className="panel nav-menu"
+          aria-label="Menu"
+          onClick={(event) => event.currentTarget.hidePopover()}
+        >
+          {items}
+        </nav>
         <ThemeToggle />
         {user ? (
           <>

@@ -19,8 +19,22 @@ export const rupeesShort = (amount: string | number) => RUPEES_SHORT.format(Numb
 export const sqm = (area: number) => `${WHOLE.format(area)} m²`;
 export const day = (iso: string) => DAY.format(new Date(iso));
 export const moment = (iso: string) => MOMENT.format(new Date(iso)); // a timestamp, in the reader's own time zone
+
+/** The local date `months` months and `days` days from today, as a date input's YYYY-MM-DD value */
+export function isoDay(months: number, days: number) {
+  const date = new Date();
+  date.setMonth(date.getMonth() + months, date.getDate() + days);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
 export const percent = (p: number) => (p < 0.005 ? "<1%" : `${Math.round(p * 100)}%`);
 export const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** A probability as a natural frequency, which lay readers judge more reliably than a percentage: "about 3 in 10" */
+export function inTen(p: number) {
+  const n = Math.round(p * 10);
+  return n === 0 ? "fewer than 1 in 10" : n === 10 ? "nearly 10 in 10" : `about ${n} in 10`;
+}
 
 /** Each flag in plain words, and how to read its value (ARCHITECTURE §9) */
 export const FLAGS: Record<FlagCode, [title: string, value: (v: number) => string]> = {

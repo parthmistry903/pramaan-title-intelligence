@@ -6,7 +6,7 @@ import Link from "next/link";
 import { type FormEvent, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { api, waitForJob, type OptionDetail, type Parcel, type Quote } from "@/lib/api";
-import { day, FLAGS, percent, rupees, rupeesShort } from "@/lib/format";
+import { day, FLAGS, isoDay, percent, rupees, rupeesShort } from "@/lib/format";
 import styles from "./dossier.module.css";
 
 const MONTHS = 6; // an option's default life (ARCHITECTURE §9)
@@ -55,7 +55,7 @@ export function PriceSection({ parcel }: { parcel: Parcel }) {
   }
 
   return (
-    <section className={`panel ${styles.section} rise`} aria-labelledby="price-title" aria-busy={busy !== ""}>
+    <section id="price" className={`panel ${styles.section} rise`} aria-labelledby="price-title" aria-busy={busy !== ""}>
       <div>
         <h2 id="price-title">Price &amp; lock</h2>
         <p className={styles.lede}>
@@ -189,12 +189,4 @@ function QuoteView({ price, busy, onIssue }: { price: Quote; busy: string; onIss
       )}
     </div>
   );
-}
-
-/** The local date `months` months and `days` days from today, as a date input's YYYY-MM-DD value */
-function isoDay(months: number, days: number) {
-  const date = new Date();
-  date.setMonth(date.getMonth() + months, date.getDate() + days);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }

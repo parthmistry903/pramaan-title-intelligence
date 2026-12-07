@@ -1,0 +1,265 @@
+/* Admin console (NFR-12): four headline tiles, then what the system holds, drift, failed jobs, retraining and users. */
+
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  align-content: start;
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+}
+
+.header {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.header h1 {
+  font-size: clamp(1.75rem, 3.6vw, 2.5rem);
+  letter-spacing: -0.02em;
+}
+
+.lede {
+  max-width: 46rem;
+  margin-top: 0.3rem;
+  color: var(--text-muted);
+}
+
+.header .lede {
+  color: var(--text);
+  font-size: 1.0625rem;
+}
+
+/* ---------- Tiles, as on the model card ---------- */
+.tiles {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.tile {
+  display: grid;
+  align-content: start;
+  gap: 0.35rem;
+  padding: 1rem 1.1rem;
+}
+
+.tile dt {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.tile dd {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+}
+
+.value {
+  font-size: 2rem;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.note {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+/* ---------- Sections ---------- */
+.section {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+  padding: 1.25rem;
+}
+
+.section h2 {
+  font-size: 1.25rem;
+}
+
+.sectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--border);
+}
+
+.facts > div {
+  flex: 1 1 9rem;
+  padding: 0.7rem 1rem;
+  background: var(--surface-raised);
+}
+
+.facts dt {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.facts dd {
+  margin: 0.15rem 0 0;
+  font-size: 1.125rem;
+  font-weight: 500;
+}
+
+.tiers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tiers li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* ---------- Drift chart: SVG in the theme's ink; colour is left to the risk tiers ---------- */
+.figure {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+}
+
+.chart {
+  display: block;
+  width: 100%;
+  max-width: 30rem;
+  height: auto;
+  overflow: visible;
+}
+
+.bar {
+  fill: color-mix(in oklab, var(--text) 55%, transparent);
+}
+
+.expected {
+  stroke: var(--text);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+
+.axis {
+  stroke: var(--border-strong);
+}
+
+.tick {
+  fill: var(--text-muted);
+  font-size: 9px;
+}
+
+.numbers summary {
+  width: fit-content;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.numbers[open] summary {
+  margin-bottom: 0.5rem;
+}
+
+.failures {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.failures li {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  overflow-wrap: anywhere;
+}
+
+/* Wide tables scroll inside their section on phones, never the page */
+.tableWrap {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.table th,
+.table td {
+  padding: 0.55rem 0.75rem 0.55rem 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  font-weight: 400;
+}
+
+.table thead th {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.table tbody th {
+  font-weight: 500;
+}
+
+.problem {
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+  padding: 1.25rem;
+}
+
+.titleSkeleton {
+  width: min(18rem, 70%);
+  height: 2.75rem;
+}
+
+.panelSkeleton {
+  height: 20rem;
+  border-radius: var(--radius-lg);
+}
+
+@media (min-width: 560px) {
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 768px) {
+  .page {
+    gap: 1.5rem;
+    padding: 2rem 1.5rem 4rem;
+  }
+  .section {
+    padding: 1.5rem 1.75rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

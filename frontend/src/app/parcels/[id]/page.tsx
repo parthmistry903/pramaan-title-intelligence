@@ -1,9 +1,10 @@
 "use client";
-// Parcel dossier (FR-2–FR-4, FR-6, FR-7): reads top to bottom like an advocate's report: the parcel's record, its
-// dispute risk, its title chain, the gaps between its records, then the deal: price and lock the bayana (not for
-// analysts, who do not trade). P6 adds what-if before the deal.
+// Parcel dossier (FR-2–FR-4, FR-6, FR-7, FR-10, FR-11): reads top to bottom like an advocate's report: the parcel's
+// record, its dispute risk, its title chain, the gaps between its records, what curing them is worth, then the deal:
+// price and lock the bayana (not for analysts, who do not trade). The evidence report prints all of it.
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { useEffect } from "react";
 import { ChainGraph } from "@/components/ChainGraph";
 import { Icon } from "@/components/Icon";
 import { RiskChip, SeverityChip } from "@/components/SeverityChip";
@@ -12,6 +13,7 @@ import { count, FLAGS, rupees, sqm } from "@/lib/format";
 import styles from "./dossier.module.css";
 import { PriceSection } from "./PriceSection";
 import { Evidence, RiskSection } from "./RiskSection";
+import { WhatIfSection } from "./WhatIfSection";
 
 const WORST_FIRST = { HIGH: 0, MEDIUM: 1, LOW: 2 };
 const CHECKS = 6; // the evidence checks behind completeness (ARCHITECTURE §9)
@@ -23,6 +25,13 @@ export default function DossierPage() {
   const gaps = useApi<Gaps>(`/parcels/${id}/gaps`);
   const { data: user } = useMe();
   const error = parcel.error ?? chain.error ?? gaps.error;
+  const ready = Boolean(parcel.data && chain.data && gaps.data && user);
+
+  // A link to a section (/parcels/12#whatif, from the guided demo) arrives before the sections exist; go there once
+  // they do
+  useEffect(() => {
+    if (ready && window.location.hash) document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
+  }, [ready]);
 
   if (error) {
     return (
@@ -44,7 +53,7 @@ export default function DossierPage() {
     );
   }
 
-  if (!parcel.data || !chain.data || !gaps.data || !user) {
+  if (!ready || !parcel.data || !chain.data || !gaps.data || !user) {
     return (
       <main className={styles.page} aria-busy="true">
         <div className={`skeleton ${styles.titleSkeleton}`} />
@@ -58,10 +67,16 @@ export default function DossierPage() {
   const flags = [...chain.data.flags, ...gaps.data.flags];
   return (
     <main className={styles.page}>
-      <Link href={mapLink(p)} className={styles.back}>
-        <Icon name="arrowLeft" size={16} />
-        Show on map
-      </Link>
+      <nav className={styles.topLinks} aria-label="Parcel">
+        <Link href={mapLink(p)} className={styles.back}>
+          <Icon name="arrowLeft" size={16} />
+          Show on map
+        </Link>
+        <Link href={`/parcels/${p.id}/report`} className={styles.back}>
+          Evidence report
+          <Icon name="arrowRight" size={16} />
+        </Link>
+      </nav>
       <header className={`${styles.header} rise`}>
         <p className={styles.kicker}>
           <RiskChip tier={p.risk_tier} />
@@ -107,7 +122,7 @@ export default function DossierPage() {
 
       <RiskSection parcel={p} gaps={gaps.data} flags={flags} role={user.role} onScored={() => parcel.mutate()} />
 
-      <section className={`panel ${styles.section} rise`} aria-labelledby="chain-title">
+      <section id="chain" className={`panel ${styles.section} rise`} aria-labelledby="chain-title">
         <div>
           <h2 id="chain-title">Title chain</h2>
           <p className={styles.lede}>
@@ -120,7 +135,7 @@ export default function DossierPage() {
         <FlagList flags={chain.data.flags} clean="Every chain rule passes." />
       </section>
 
-      <section className={`panel ${styles.section} rise`} aria-labelledby="gaps-title">
+      <section id="gaps" className={`panel ${styles.section} rise`} aria-labelledby="gaps-title">
         <div>
           <h2 id="gaps-title">Record gaps</h2>
           <p className={styles.lede}>The RoR, the deeds, the EC, CERSAI and the map, checked against each other.</p>
@@ -128,6 +143,8 @@ export default function DossierPage() {
         <Completeness gaps={gaps.data} />
         <FlagList flags={gaps.data.flags} clean="No gaps: the records agree with each other." />
       </section>
+
+      <WhatIfSection key={`whatif-${p.id}`} parcel={p} role={user.role} />
 
       {user.role !== "ANALYST" && <PriceSection key={p.id} parcel={p} />}
     </main>

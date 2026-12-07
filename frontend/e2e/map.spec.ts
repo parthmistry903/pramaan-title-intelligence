@@ -1,6 +1,7 @@
 // P3: the map loads, search finds a parcel and opens its summary, and its dossier shows the title chain and the
 // record gaps (FR-2–FR-5). Fails on any browser console error.
 import { expect, test } from "@playwright/test";
+import { openScreen } from "./nav";
 import { session } from "./sessions";
 
 // Right after `make up` the development server compiles each page on its first visit (the map's with MapLibre),
@@ -18,7 +19,7 @@ test.beforeEach(async ({ page }) => {
 
 test("find a parcel on the map and read its chain and gaps", async ({ page }) => {
   test.setTimeout(90_000);
-  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Map" }).click();
+  await openScreen(page, "Map");
   await expect(page.locator(".maplibregl-canvas")).toBeVisible(FIRST_VISIT);
   await expect(page.getByText("Expected disputes")).toBeVisible(); // the legend of the zoomed-out heatmap
 

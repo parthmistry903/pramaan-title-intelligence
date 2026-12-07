@@ -17,6 +17,7 @@ STEPS = 1_000
 # Monte Carlo paths, with antithetic draws and moment matching (draws below); 20,000 plain paths missed the 2% target on
 # out-of-the-money options, where most risky parcels sit (§16). FR-7 asks for at least 3,000
 PATHS = 200_000
+TERM_DAYS = 182  # about six months: an option's life when a quote names no expiry, and the what-if's term (§9)
 
 # Expected time to cure each flag, in months. Cures run in parallel, so the longest one sets the delay (§9).
 # SHORT_HISTORY has none: an older chain cannot be made, only accepted.

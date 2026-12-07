@@ -39,6 +39,7 @@ POINTS = {"HIGH": 3, "MEDIUM": 2, "LOW": 1}  # the rule-checklist baseline: a se
 PRECISION = 0.90  # recall is reported at this precision (§16)
 BINS = 15  # calibration bins, for the ECE and the reliability diagram
 COVERAGES = [1.0, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.65, 0.6, 0.55, 0.5]
+DRIFT_BINS = 10  # deciles of the training parcels' scores: the admin page measures drift against them (NFR-12)
 INTENDED_USE = (
     "Ranks land parcels by the chance that their title ends in a dispute, so an analyst knows which records to check "
     "first and a buyer knows when to bring in an advocate. Decision support for a person, never a title opinion."
@@ -133,6 +134,7 @@ def run(out: Path = ARTIFACTS_DIR) -> dict:
         "metrics": metrics,
         "reliability": reliability(truth, calibrated),
         **abstention(gold, risk.calibrate(margin(gold), model)),
+        "drift_reference": drift_reference(risk.calibrate(margin(pool), model)),
     }
 
     out.mkdir(parents=True, exist_ok=True)
@@ -198,6 +200,18 @@ def abstention(gold: pd.DataFrame, p: np.ndarray) -> dict:
             for c in COVERAGES
         ],
     }
+
+
+def drift_reference(p: np.ndarray) -> dict:
+    """The training parcels' scores as deciles: the bin edges and the share in each bin (about a tenth). Drift compares
+    the scores parcels carry today with these."""
+    edges = [round(float(edge), 6) for edge in np.quantile(p, np.linspace(0, 1, DRIFT_BINS + 1)[1:-1])]
+    return {"edges": edges, "expected": [round(float(share), 6) for share in shares(p, edges)]}
+
+
+def shares(p: np.ndarray, edges: list[float]) -> np.ndarray:
+    """The share of the scores in each bin: below the first edge, between each pair of edges, from the last one up."""
+    return np.bincount(np.searchsorted(edges, p, side="right"), minlength=len(edges) + 1) / len(p)
 
 
 def replace(path: Path, write) -> None:

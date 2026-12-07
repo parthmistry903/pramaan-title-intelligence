@@ -11,6 +11,13 @@
   padding: 1.25rem 1rem 3rem;
 }
 
+.topLinks {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
 .back {
   display: inline-flex;
   align-items: center;
@@ -84,6 +91,7 @@
   display: grid;
   gap: 1rem;
   padding: 1.25rem;
+  scroll-margin-top: calc(var(--topbar-height) + 1rem); /* a link to a section stops below the sticky top bar */
 }
 
 .section h2 {
@@ -387,6 +395,68 @@
 
 .issued p {
   flex: 1 1 18rem;
+}
+
+/* ---------- What-if (P6) ---------- */
+.cures {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.cures legend {
+  margin-bottom: 0.4rem;
+  padding: 0;
+}
+
+/* Each cure is one large hit area: the whole row toggles its checkbox */
+.cure {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  cursor: pointer;
+  transition: border-color var(--fast) var(--ease-out);
+}
+
+.cure:has(input:checked) {
+  border-color: var(--accent-ink);
+}
+
+.cure input {
+  flex: none;
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0.15rem 0 0;
+  accent-color: var(--accent); /* a control, so the action colour */
+}
+
+.cure > span {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.outcome {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.outcome .facts {
+  margin: 0;
+}
+
+.outcome dd {
+  text-wrap: balance; /* "about 3 in 10 → about 1 in 10" breaks at the arrow, not inside a phrase */
+}
+
+.whatifSkeleton {
+  height: 9rem;
+  border-radius: var(--radius);
 }
 
 .problem {

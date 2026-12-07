@@ -1,6 +1,8 @@
 """Parcel records over HTTP: ingest a bundle; the map's viewport, search and zones; a parcel with its latest risk score,
-its title chain and its gaps; queue a fresh score (FR-1–FR-6, §11)."""
+its title chain and its gaps; queue a fresh score; the what-if cures and the evidence report (FR-1–FR-6, FR-10, FR-11,
+§11)."""
 
+import hashlib
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Path, Query, Response
@@ -10,12 +12,26 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import idempotency
-from app.bundle import fingerprint, load_bundles, party_ids, polygon_ewkt, refresh_summaries, save_bundles
-from app.config import AS_OF
+from app.bundle import canonical, fingerprint, load_bundles, party_ids, polygon_ewkt, refresh_summaries, save_bundles
+from app.config import ARTIFACTS_DIR, AS_OF
 from app.db import redis_client
-from app.engines import chain, gaps
-from app.models import Parcel, Party, RiskScore, Role, User
-from app.schemas import Bundle, BundleIn, ChainOut, Gaps, Ingested, JobQueued, ParcelOut, Score, SearchHit
+from app.engines import chain, gaps, risk, whatif
+from app.models import Parcel, Party, RiskScore, Role, Transfer, User
+from app.schemas import (
+    Bundle,
+    BundleIn,
+    ChainOut,
+    Gaps,
+    Ingested,
+    JobQueued,
+    ParcelOut,
+    Prediction,
+    Report,
+    Score,
+    SearchHit,
+    WhatIf,
+    WhatIfIn,
+)
 from app.security import DB, current_user, require_roles
 from app.worker import PARCEL_CACHE, score_parcel
 
@@ -33,6 +49,30 @@ ROW_LIMIT = 20_000
 SEARCH_LIMIT = 8  # hits the search box lists; more words narrow them
 ULPIN_PREFIX = 6  # shorter numbers are survey numbers: every ULPIN starts with 27 (Maharashtra), so "2" would match all
 GEOJSON = "application/geo+json"  # the GeoJSON media type (RFC 7946)
+REPORT_HASH = "X-Report-SHA256"  # the evidence report's hash travels beside it: a file cannot carry its own hash
+# Every exported report carries these (§17), word for word as the footer of every screen (frontend app/layout.tsx)
+DISCLAIMERS = [
+    (
+        "Not legal advice. Pramaan is an academic decision-support prototype, not a Title Search Report or legal opinion "
+        "(Advocates Act 1961, ss. 29, 33). Any real transaction needs an enrolled advocate."
+    ),
+    (
+        "Simulated finance. The options sandbox uses virtual funds. It offers no exchange-traded derivative (SCRA s. 18A), "
+        "collective investment scheme or REIT unit. An ATS transfers no title (TPA s. 54)."
+    ),
+    (
+        "Synthetic data. Ownership chains, mutations and liens are synthetic and pseudonymized. No portal was scraped, and "
+        "no Aadhaar/PAN is stored (IT Act s. 43, DPDP Act 2023)."
+    ),
+    (
+        "Presumptive records. Indian land records give presumptive, not guaranteed, title (Samiullah v. State of Bihar, "
+        "2025). Map overlays are indicative and not valid for boundary measurement."
+    ),
+    (
+        "AI uncertainty. Scores are probabilistic estimates trained on noisy labels. Parcels with thin evidence always go "
+        "to human review, in line with RBI's FREE-AI principles."
+    ),
+]
 # ponytail: a read that misses the cache while a new score commits can store the old score until this expires;
 # delete the key again a moment after the commit if that ever shows
 CACHE_SECONDS = 3600
@@ -197,6 +237,10 @@ def bundle_or_404(db: Session, parcel_id: int) -> Bundle:
     return bundle
 
 
+def latest_score(db: Session, parcel_id: int) -> RiskScore | None:
+    return db.scalar(select(RiskScore).where(RiskScore.parcel_id == parcel_id).order_by(RiskScore.id.desc()).limit(1))
+
+
 @router.get("/{parcel_id}")
 def get_parcel(parcel_id: ParcelId, db: DB) -> ParcelOut:
     """A parcel's summary (its RoR entry, polygon, holders and map summary) and its latest risk score. Cache-aside in
@@ -205,7 +249,7 @@ def get_parcel(parcel_id: ParcelId, db: DB) -> ParcelOut:
         return ParcelOut.model_validate_json(cached)
     bundle = bundle_or_404(db, parcel_id)
     row = db.get(Parcel, parcel_id)
-    latest = db.scalar(select(RiskScore).where(RiskScore.parcel_id == parcel_id).order_by(RiskScore.id.desc()).limit(1))
+    latest = latest_score(db, parcel_id)
     parcel = ParcelOut(
         **dict(bundle.parcel),
         id=parcel_id,
@@ -240,3 +284,43 @@ def get_chain(parcel_id: ParcelId, db: DB) -> ChainOut:
 def get_gaps(parcel_id: ParcelId, db: DB) -> Gaps:
     """Record gaps with their values and evidence IDs, and the evidence completeness (FR-4)."""
     return gaps.check(bundle_or_404(db, parcel_id), AS_OF)
+
+
+@router.post("/{parcel_id}/whatif")
+def what_if(parcel_id: ParcelId, body: WhatIfIn, db: DB) -> WhatIf:
+    """The parcel re-scored and re-priced as if the chosen cures were done (FR-10). Synchronous: the model and the
+    lattice take milliseconds, so the panel follows each toggle. Nothing is saved."""
+    bundle = bundle_or_404(db, parcel_id)
+    return whatif.simulate(bundle, risk.load(ARTIFACTS_DIR / "model.json"), body.cures, AS_OF)
+
+
+@router.get("/{parcel_id}/report", response_class=Response, responses={200: {"content": {"application/json": {}}}})
+def report(parcel_id: ParcelId, db: DB) -> Response:
+    """The evidence dossier as canonical JSON (FR-11): the records with their hashes, the flags, the latest score and the
+    disclaimers, keys sorted and no spaces. Nothing in it depends on when it is asked for, so the same records and score
+    always give the same bytes; their SHA-256 is in the X-Report-SHA256 header."""
+    bundle = bundle_or_404(db, parcel_id)
+    found = gaps.check(bundle, AS_OF)
+    latest = latest_score(db, parcel_id)
+    record = Report(
+        **dict(bundle),
+        records_as_of=AS_OF,
+        bundle_hash=db.get(Parcel, parcel_id).bundle_hash,
+        # As stored at ingestion: rehashing a deed read back from the database would differ (₹150000 comes back as
+        # 150000.00), and the report must cite the hash the record arrived with
+        deed_hashes=dict(
+            db.execute(
+                select(Transfer.registration_no, Transfer.source_hash).where(Transfer.parcel_id == parcel_id)
+            ).all()
+        ),
+        flags=chain.build(bundle, AS_OF).flags + found.flags,
+        completeness=found.completeness,
+        missing=found.missing,
+        # Without its timestamp: scoring the same records with the same model again changes nothing in the report
+        score=Prediction.model_validate(latest) if latest else None,
+        disclaimers=DISCLAIMERS,
+    )
+    body = canonical(record)
+    return Response(
+        body, media_type="application/json", headers={REPORT_HASH: hashlib.sha256(body.encode()).hexdigest()}
+    )

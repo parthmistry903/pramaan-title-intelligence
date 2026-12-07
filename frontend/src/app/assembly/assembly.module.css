@@ -1,0 +1,259 @@
+/* Assembly (FR-9): the verdict beside a drawing of the site, the parcels and their holdouts, then the site's price. */
+
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  align-content: start;
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+}
+
+.header {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.header h1 {
+  font-size: clamp(1.75rem, 3.6vw, 2.5rem);
+  letter-spacing: -0.02em;
+}
+
+.lede {
+  max-width: 46rem;
+  margin-top: 0.3rem;
+  color: var(--text-muted);
+}
+
+.header .lede {
+  color: var(--text);
+  font-size: 1.0625rem;
+}
+
+.kicker {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* The section's one headline: the verdict, or the site's price */
+.figure {
+  font-size: clamp(2rem, 6vw, 2.75rem);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+/* ---------- Verdict and drawing ---------- */
+.verdict {
+  display: grid;
+  gap: 1.25rem;
+  padding: 1.25rem;
+}
+
+.verdictText {
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
+}
+
+/* Cells wrap and stretch, with hairlines between them, as on the dossier */
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px;
+  margin: 0.5rem 0 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--border);
+}
+
+.facts > div {
+  flex: 1 1 9rem;
+  padding: 0.7rem 1rem;
+  background: var(--surface-raised);
+}
+
+.facts dt {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.facts dd {
+  margin: 0.15rem 0 0;
+  font-weight: 500;
+}
+
+.siteMap {
+  width: 100%;
+  max-height: 22rem;
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+}
+
+.siteMap path {
+  fill: var(--fill);
+  fill-opacity: 0.5;
+  stroke: color-mix(in oklab, var(--text) 40%, transparent);
+  stroke-width: 1;
+}
+
+/* A holdout: outlined in the text colour, dashed, like the map's selection; never gold, which marks actions */
+.holdout path {
+  stroke: var(--text);
+  stroke-width: 2.5;
+  stroke-dasharray: 5 3;
+}
+
+.siteMap text {
+  fill: var(--text);
+  font-size: 11px;
+  font-weight: 600;
+  text-anchor: middle;
+  dominant-baseline: central;
+  pointer-events: none;
+}
+
+/* ---------- Parcels ---------- */
+.section {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem;
+}
+
+.section h2 {
+  font-size: 1.25rem;
+}
+
+.list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.35rem 1rem;
+  align-items: center;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+}
+
+.item > :not(.remove) {
+  grid-column: 1;
+}
+
+.itemHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.7rem;
+}
+
+.itemHead a {
+  text-decoration: none;
+}
+
+@media (hover: hover) {
+  .itemHead a:hover {
+    text-decoration: underline;
+  }
+}
+
+.reasons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.8125rem;
+}
+
+.remove {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  min-height: 2.25rem;
+  padding: 0 0.8rem;
+}
+
+/* ---------- Price ---------- */
+.form {
+  display: grid;
+  gap: 1rem;
+  align-items: start;
+}
+
+.form :global(.btn) {
+  justify-self: start;
+}
+
+.slider {
+  width: 100%;
+  height: 2.75rem;
+  margin: 0;
+  accent-color: var(--accent); /* a control, so the action colour */
+}
+
+.clean {
+  color: var(--text-muted);
+}
+
+.quote {
+  display: grid;
+  gap: 0.6rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border);
+}
+
+.quote .facts {
+  margin: 0.25rem 0 0;
+}
+
+.empty,
+.problem {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+  padding: 1.25rem;
+}
+
+.titleSkeleton {
+  width: min(16rem, 70%);
+  height: 2.75rem;
+}
+
+.panelSkeleton {
+  height: 18rem;
+  border-radius: var(--radius-lg);
+}
+
+@media (min-width: 768px) {
+  .page {
+    padding: 2rem 1.5rem 4rem;
+  }
+  .verdict {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    padding: 1.5rem 1.75rem;
+  }
+  .section {
+    padding: 1.5rem 1.75rem;
+  }
+  .form {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  }
+  .form :global(.btn) {
+    margin-top: 1.6rem; /* level with the inputs, under their labels */
+  }
+}

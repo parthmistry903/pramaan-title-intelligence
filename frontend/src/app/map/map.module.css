@@ -156,6 +156,21 @@
   flex: none;
   min-height: 2.25rem;
   padding: 0 0.8rem;
+  text-decoration: none; /* also the "Check assembly" link */
+}
+
+/* Phones: the parcels get a row of their own under the count and the actions */
+@media (max-width: 479px) {
+  .tray {
+    flex-wrap: wrap;
+  }
+  .tray p {
+    margin-right: auto;
+  }
+  .tray ul {
+    order: 1;
+    flex-basis: 100%;
+  }
 }
 
 /* ---------- The parcel panel ---------- */

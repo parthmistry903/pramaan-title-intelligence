@@ -181,8 +181,9 @@ a {
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   box-shadow: inset 0 1px 0 var(--edge-light), var(--shadow);
-  backdrop-filter: blur(20px) saturate(150%);
+  /* Prefixed first: the CSS build keeps only the last of the two, and Chromium reads only the standard one */
   -webkit-backdrop-filter: blur(20px) saturate(150%);
+  backdrop-filter: blur(20px) saturate(150%);
 }
 
 .btn {
@@ -418,8 +419,8 @@ a {
   padding: 0 1rem;
   border-bottom: 1px solid var(--border);
   background: color-mix(in oklab, var(--bg) 72%, transparent);
-  backdrop-filter: blur(18px) saturate(150%);
   -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(18px) saturate(150%);
 }
 
 .brand {
@@ -527,20 +528,52 @@ a {
   width: 100%;
 }
 
-/* Phones: the logo stands for the name, so every link still fits */
-@media (max-width: 479px) {
-  .topbar {
-    gap: 0.75rem;
-  }
-  .brand-name {
+/* The links' menu (below 1024 px): the same popover, its links one per row */
+.menu-button {
+  display: none;
+}
+
+.nav-menu {
+  position: fixed;
+  inset: calc(var(--topbar-height) + 6px) 1rem auto auto;
+  width: min(14rem, calc(100vw - 2rem));
+  margin: 0;
+  padding: 0.5rem;
+  color: var(--text);
+}
+
+.nav-menu[popover]:popover-open {
+  display: grid;
+  gap: 0.15rem;
+  animation: rise var(--fast) var(--ease-out);
+}
+
+.nav-menu .topbar-link {
+  padding: 0.6rem 0.75rem;
+}
+
+.nav-menu .topbar-link[aria-current="page"] {
+  background: var(--accent-soft); /* the active tab, in the accent as in the bar */
+}
+
+.nav-menu .topbar-link[aria-current="page"]::after {
+  display: none;
+}
+
+/* An admin's six links, the logo and the account button need 915 px (measured with the demo admin; a longer name needs
+   more), so below 1024 px every role's links move into the menu. That also replaced P5's rules that hid the Overview
+   link below 768 px and the wordmark below 480 px. */
+@media (max-width: 1023px) {
+  .topbar-links {
     display: none;
+  }
+  .menu-button {
+    display: inline-grid;
   }
 }
 
-/* Below 768 px the logo is the way home and the account menu names the role, so the Overview link and the role badge
-   make room: with Options (P5) a trader's bar was 448 px wide on a 375 px phone, and the account button sat off screen */
-@media (max-width: 767px) {
-  .topbar-link[href="/"],
+/* Phones: the account menu names the role, so the badge makes room (a developer's bar was 9 px too wide at 375 px) */
+@media (max-width: 479px) {
   .user-button .badge {
     display: none;
   }
@@ -562,7 +595,8 @@ a {
   .topbar {
     padding: 0 1.5rem;
   }
-  .user-menu {
+  .user-menu,
+  .nav-menu {
     right: 1.5rem;
   }
 }
@@ -618,5 +652,42 @@ a {
 @media (min-width: 1100px) {
   .disclaimer ul {
     grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+/* ---------- Print: any page on plain paper, in the light theme's colours (the evidence report is made for it, FR-11).
+   The disclaimer footer prints with every page (§17). ---------- */
+@media print {
+  :root,
+  :root[data-theme] {
+    color-scheme: light;
+    --bg: #fff;
+    --surface: #fff;
+    --surface-raised: #fff;
+    --border: #d4d0c6;
+    --border-strong: #a9a397;
+    --text: #000;
+    --text-muted: #4a463c;
+    --risk-low: #066b4c;
+    --risk-medium: #875500;
+    --risk-high: #a8380a;
+    --risk-unclear: #5d584b;
+  }
+  html {
+    background: #fff;
+  }
+  body::before,
+  body::after,
+  .topbar {
+    display: none;
+  }
+  .panel {
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .disclaimer {
+    background: none;
+    break-inside: avoid;
   }
 }
