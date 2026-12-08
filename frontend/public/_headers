@@ -2,7 +2,7 @@
 # proxy.ts. A static export inlines its page data as scripts, so scripts allow 'unsafe-inline' here; the site holds no
 # session, secret or personal data. The map reads OpenFreeMap; the Under the hood page shows GitHub's CI badge.
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://github.com; font-src 'self'; connect-src 'self' https://tiles.openfreemap.org; worker-src 'self' blob:; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://github.com; font-src 'self'; connect-src 'self' https://tiles.openfreemap.org; worker-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
   Strict-Transport-Security: max-age=63072000; includeSubDomains
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin

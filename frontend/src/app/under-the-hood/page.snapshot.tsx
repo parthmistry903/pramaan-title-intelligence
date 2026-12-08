@@ -7,6 +7,7 @@ import { Icon } from "@/components/Icon";
 import type { ModelCard } from "@/lib/api";
 import { day } from "@/lib/format";
 import { CODESPACES, GITHUB, RECORDED } from "@/lib/snapshot";
+import { DemoVideo } from "./DemoVideo";
 import styles from "./under-the-hood.module.css";
 
 // Read while the page is built (it is static): the recorded model card, as GET /model/card answered
@@ -126,10 +127,7 @@ export default function UnderTheHood() {
             price the bayana and pay it into escrow.
           </p>
         </div>
-        <video className={styles.video} controls preload="metadata" poster="/snapshot/demo.jpg" playsInline>
-          <source src="/snapshot/demo.mp4" type="video/mp4" />
-          <a href="/snapshot/demo.mp4">Download the demo video (MP4)</a>
-        </video>
+        <DemoVideo className={styles.video} />
       </section>
 
       <section className={`panel ${styles.section} rise`} style={{ "--i": 2 } as CSSProperties} aria-labelledby="arch">

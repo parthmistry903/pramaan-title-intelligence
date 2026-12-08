@@ -23,13 +23,18 @@ const LINKS: { href: string; label: string; icon: IconName; roles?: Role[] }[] =
   ...(SNAPSHOT ? [{ href: "/under-the-hood", label: "Under the hood", icon: "cpu" as const }] : []),
 ];
 
+// The current path without a trailing slash: the snapshot site exports with trailingSlash, so it reads "/login/"
+function usePath() {
+  return usePathname().replace(/(.)\/$/, "$1");
+}
+
 export function Nav() {
-  // The login page has its own header; TopBar would also ask for a session that does not exist yet
-  return usePathname() === "/login" ? null : <TopBar />;
+  // The login page has its own header and theme switch; TopBar would also ask for a session that does not exist yet
+  return usePath() === "/login" ? null : <TopBar />;
 }
 
 function TopBar() {
-  const pathname = usePathname();
+  const pathname = usePath();
   const router = useRouter();
   const { data: user, error, mutate } = useMe();
   const links = LINKS.filter((link) => !link.roles || (user && link.roles.includes(user.role)));

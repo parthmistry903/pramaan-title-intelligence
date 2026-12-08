@@ -1,4 +1,4 @@
-// P9: the static snapshot site with no backend. Every role signs in and opens each of its screens under the banner; the
+// P9: the static snapshot site with no backend. Every role signs in and opens each of its screens above the snapshot note; the
 // buyer runs a deal through the in-tab escrow ledger; the analyst's report downloads as the bytes its SHA-256 names;
 // the developer's recorded site is priced and split; the admin's retrain says it needs the live stack; and axe finds no
 // WCAG 2.2 AA violation on any screen in either theme. Every number checked here is one the backend recorded (SEED 42).
@@ -42,14 +42,14 @@ async function signIn(page: Page, role: string) {
 }
 
 for (const [role, screens] of Object.entries(SCREENS)) {
-  test(`${role}: the banner on every screen, and every screen of the role works`, async ({ page }) => {
+  test(`${role}: the snapshot note on every screen, and every screen of the role works`, async ({ page }) => {
     await signIn(page, role);
     await expect((await barLinks(page)).locator(".nav-label")).toHaveText(screens);
     await page.keyboard.press("Escape"); // close the phone menu barLinks opened
     for (const screen of screens) {
       await openScreen(page, screen);
       await READY[screen](page);
-      await expect(page.getByRole("complementary", { name: "About this snapshot" })).toContainText("v1-8e40ce03");
+      await expect(page.locator(".snapshot-note")).toContainText("v1-8e40ce03");
     }
   });
 }

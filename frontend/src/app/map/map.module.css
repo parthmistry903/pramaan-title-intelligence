@@ -4,7 +4,7 @@
 .explorer {
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
-  height: calc(100dvh - var(--topbar-height) - var(--banner, 0px)); /* the snapshot site's banner, P9 */
+  height: calc(100dvh - var(--topbar-height));
   min-height: 30rem;
 }
 

@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { Mona_Sans } from "next/font/google";
 import { cookies } from "next/headers";
 import { Nav } from "@/components/Nav";
-import { SnapshotBanner } from "@/components/SnapshotBanner";
+import { SnapshotNote } from "@/components/SnapshotNote";
 import { SNAPSHOT } from "@/lib/snapshot";
 import "./globals.css";
 
@@ -54,7 +54,6 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         </head>
       )}
       <body>
-        {SNAPSHOT && <SnapshotBanner />}
         <Nav />
         {children}
         <footer className="disclaimer">
@@ -67,6 +66,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                 </li>
               ))}
             </ul>
+            {SNAPSHOT && <SnapshotNote />}
           </div>
         </footer>
       </body>
