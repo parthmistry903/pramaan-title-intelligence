@@ -235,6 +235,6 @@ Basemap © OpenStreetMap contributors, served by OpenFreeMap.
 
 <div align="center">
 
-**Parth Mistry** · [GitHub](https://github.com/parthmistry903) · [LinkedIn](https://www.linkedin.com/in/parth-mistry-771064329) · [Portfolio](https://code.parthmistry.me)
+**Parth Mistry** · [GitHub](https://github.com/parthmistry903) · [LinkedIn](https://www.linkedin.com/in/parthmistry-code) · [Portfolio](https://code.parthmistry.me)
 
 </div>
