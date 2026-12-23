@@ -43,6 +43,9 @@ const DISCLAIMERS = [
 // paint instead (ThemeToggle writes it)
 const SNAPSHOT_THEME = `if (document.cookie.includes("theme=light")) document.documentElement.dataset.theme = "light";`;
 
+// Visit counter, only on the live snapshot site
+const VISITS = `if (location.hostname === "pramaan.parthmistry.me") document.head.append(Object.assign(document.createElement("script"), { src: "/v/v.js", async: true }));`;
+
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const theme = !SNAPSHOT && (await cookies()).get("theme")?.value === "light" ? "light" : "dark";
 
@@ -51,6 +54,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       {SNAPSHOT && (
         <head>
           <script dangerouslySetInnerHTML={{ __html: SNAPSHOT_THEME }} />
+          <script dangerouslySetInnerHTML={{ __html: VISITS }} />
         </head>
       )}
       <body>
